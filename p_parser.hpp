@@ -128,6 +128,13 @@ bool isAssignment(const vector<string>& t) {
 }
 
 // ---------- المحلل النحوي: يبني الشجرة ----------
+// PyQt5 و PyQt6 تكتب بأي حالة حروف
+string moduleName(string name) {
+    string low = name;
+    for (char& c : low) c = (char)tolower((unsigned char)c);
+    return low.rfind("pyqt", 0) == 0 ? low : name;
+}
+
 struct Parser {
     vector<string> t;
     size_t pos = 0;
@@ -632,6 +639,22 @@ struct Program {
             }
             return s;
         }
+        if (first == "from" && p.t.size() > 1 && (isalpha((unsigned char)p.t[1][0]) || p.t[1][0] == '_')) {
+            if (context.func) throw runtime_error("import is not allowed inside a function");
+            p.pos++;
+            s->kind = "import";
+            s->name = moduleName(p.name("module"));
+            while (p.peek() == ".") { p.pos++; p.name("module"); }
+            if (p.peek() != "import") throw runtime_error("expected import");
+            p.pos++;
+            if (p.peek() == "*") p.pos++;                  // كل الأسماء تصبح متاحة
+            else {
+                p.name("name");
+                while (p.peek() == ",") { p.pos++; p.name("name"); }
+            }
+            p.end();
+            return s;
+        }
         if (first == "import") {
             if (context.func) throw runtime_error("import is not allowed inside a function");
             p.pos++;
@@ -641,7 +664,7 @@ struct Program {
                 size_t dot = quoted.rfind(".ptn");
                 s->name = dot == string::npos ? quoted : quoted.substr(0, dot);
             } else {
-                s->name = p.name("module");
+                s->name = moduleName(p.name("module"));
             }
             p.end();
             return s;

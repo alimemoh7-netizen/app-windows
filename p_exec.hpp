@@ -125,7 +125,12 @@ bool otherCreate(const string& name, const vector<Value>& a, Value& result) {
     return true;
 }
 
-void place(int container, const Value& child) {
+void place(int container, const Value& given) {
+    Value child = given;                       // كائن مثل QCheckBox يضاف بحقله widget
+    if (given.type == Value::OBJECT && !given.text.empty() && given.text[0] != '@') {
+        long long n = findKey(given, Value(string("widget")));
+        if (n >= 0) child = (*given.items)[(size_t)n];
+    }
     if (child.type != Value::OBJECT || (child.text != "@Label" && child.text != "@Button" &&
         child.text != "@Entry" && child.text != "@Row" && child.text != "@Column"))
         throw runtime_error("expected a widget or a layout");
@@ -197,7 +202,21 @@ Value guiMethod(const Value& object, const string& method, const vector<Value>& 
     if ((kind == "Row" || kind == "Column") && (method == "addWidget" || method == "addLayout" || method == "add_widget")) {
         need(1); place(id, a[0]); return Value();
     }
-    if (kind == "App" && method == "exec") { need(0); return Value(); }
+    if (kind == "App" && (method == "exec" || method == "exec_")) { need(0); return Value(); }
+    if (guiModules.count("pyqt")) {
+        bool text = kind == "Label" || kind == "Button" || kind == "Entry";
+        if (method == "clear" && (kind == "Label" || kind == "Entry")) {
+            need(0);
+            widgets[id].text.clear();
+            send({"set", key, ""});
+            return Value();
+        }
+        // الشكل والمقاسات تقبل ولا تنفذ
+        static const set<string> ignored = {"resize", "setGeometry", "setFixedSize", "setMinimumSize", "setMaximumSize",
+            "setStyleSheet", "setAlignment", "setFont", "setPlaceholderText", "setToolTip", "addStretch",
+            "addSpacing", "setSpacing", "setContentsMargins"};
+        if ((text || kind == "Window" || kind == "Row" || kind == "Column") && ignored.count(method)) return Value();
+    }
     if (kind == "App" && method == "run") {
         need(1);
         int window = newWidget("Window", "Kivy");

@@ -39,6 +39,12 @@ pristern build game.ptn -o MyGame.exe
 - مكتبات جديدة (45 مكتبة الآن): `operator queue base64 hashlib shlex difflib configparser timeit graphlib`.
 - فروقها عن Python: `base64` ترجع نصًا لا bytes. `SequenceMatcher(a, b)` دون معامل isjunk. `configparser` تستعمل `get(section, key)`. `Queue.get` على طابور فارغ خطأ بدل الانتظار. `hashlib` نتائجها صحيحة لكنها بطيئة للنصوص الطويلة.
 
+## PyQt5 و PyQt6
+- `from PyQt5.QtWidgets import QApplication, QLabel` أو `from PyQt6...`، ثم `app.exec_()` أو `app.exec()`.
+- اكتب `let` قبل المتغير الجديد، و`QApplication([])` لأن `sys` غير موجودة.
+- المقاسات والأنماط (`resize setStyleSheet setFont setAlignment` وما شابهها) تقبل ولا تنفذ.
+- لا يمكن الوراثة من `QWidget`، ولا توجد `QMainWindow`.
+
 ## المكتبات ومدير الحزم
 
 المكتبات ملفات `.ptn` منفصلة. يأتي بها المثبّت فتعمل دون إنترنت.

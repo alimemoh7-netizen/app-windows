@@ -36,10 +36,12 @@ vector<string> importsOf(const string& source) {
     while (getline(lines, line)) {
         istringstream words(line);
         string word, name;
-        if (words >> word && word == "import" && words >> name) {
+        if (words >> word && (word == "import" || word == "from") && words >> name) {
             size_t end = 0;
             while (end < name.size() && (isalnum((unsigned char)name[end]) || name[end] == '_')) end++;
-            if (end) names.push_back(name.substr(0, end));
+            string found = name.substr(0, end), low = found;
+            for (char& c : low) c = (char)tolower((unsigned char)c);
+            if (end) names.push_back(low.rfind("pyqt", 0) == 0 ? low : found);
         }
     }
     return names;
