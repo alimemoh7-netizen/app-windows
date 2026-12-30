@@ -206,7 +206,7 @@ const map<string, pair<size_t, size_t>> builtins = {
     {"atan", {1, 1}}, {"log", {1, 2}}, {"log10", {1, 1}}, {"log2", {1, 1}}, {"exp", {1, 1}},
     {"pow", {2, 2}}, {"factorial", {1, 1}}, {"min", {1, 100}}, {"max", {1, 100}}, {"sum", {1, 1}}, {"readfile", {1, 1}}, {"readlines", {1, 1}}, {"file_exists", {1, 1}}, {"writefile", {2, 2}}, {"input", {0, 1}}, {"random", {0, 0}}, {"error", {1, 1}}, {"install", {1, 1}}, {"installed", {0, 0}},
     {"int", {1, 1}}, {"float", {1, 1}}, {"str", {1, 1}}, {"len", {1, 1}},
-    {"bool", {0, 1}}, {"ptprint", {0, 100}}, {"ord", {1, 1}}, {"chr", {1, 1}}};
+    {"bool", {0, 1}}, {"ptprint", {0, 100}}, {"ord", {1, 1}}, {"chr", {1, 1}}, {"urandom", {1, 1}}};
 
 double parseReal(const string& s) {
     char* end = nullptr;

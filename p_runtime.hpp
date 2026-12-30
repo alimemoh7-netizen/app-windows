@@ -50,6 +50,13 @@ Value builtin(const string& name, const vector<Value>& a) {
         return Value();
     }
     if (name == "bool") return Value::Bool(!a.empty() && a[0].truth());
+    if (name == "urandom") {                  // أرقام عشوائية آمنة من نظام التشغيل
+        if (!a[0].isWhole() || a[0].number < 0 || a[0].number > 65536) throw runtime_error("invalid size");
+        random_device source;
+        vector<Value> out;
+        for (long long k = 0; k < a[0].number; k++) out.push_back(Value((long long)(source() & 255)));
+        return Value::List(out);
+    }
     if (name == "ord") {
         vector<Value> c = a[0].type == Value::TEXT ? characters(a[0].text) : vector<Value>();
         if (c.size() != 1) throw runtime_error("ord needs one character");

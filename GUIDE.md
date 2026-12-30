@@ -35,6 +35,7 @@ pristern build game.ptn -o MyGame.exe
 - `max(words, key=len)` و`min([], default=0)`.
 - `f"{name!r}"` و`ord("A")` و`chr(65)`.
 - بعد `import pandas` ترجع `read_csv` و`read_json` كائن `DataFrame`.
+- ثم أضيفت `fnmatch glob pathlib hmac binascii secrets` (المجموع 51). `fnmatch.filter` اسمها `filter_names`، و`hmac.new` اسمها `hmac_new`، و`pathlib` تستعمل `joinpath` بدل `/`.
 - مكتبات جديدة (45 مكتبة الآن): `operator queue base64 hashlib shlex difflib configparser timeit graphlib`.
 - فروقها عن Python: `base64` ترجع نصًا لا bytes. `SequenceMatcher(a, b)` دون معامل isjunk. `configparser` تستعمل `get(section, key)`. `Queue.get` على طابور فارغ خطأ بدل الانتظار. `hashlib` نتائجها صحيحة لكنها بطيئة للنصوص الطويلة.
 
