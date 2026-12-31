@@ -226,6 +226,9 @@ jobs:
           foreach ($d in 'share\man', 'share\info', 'share\doc', 'share\gdb', 'share\vim', 'share\locale', 'src') {
             if (Test-Path "compiler\$d") { Remove-Item "compiler\$d" -Recurse -Force }
           }
+          # Pristern only builds 64-bit modules
+          Get-ChildItem compiler -Recurse -Directory | Where-Object { $_.Name -eq 'lib32' -or ($_.Name -eq '32' -and $_.FullName -like '*\lib\gcc\*') } |
+            Sort-Object FullName -Descending | ForEach-Object { if (Test-Path $_.FullName) { Remove-Item $_.FullName -Recurse -Force } }
           "after: $(size) MB"
       - name: Build installer with the compiler
         shell: pwsh
