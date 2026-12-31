@@ -102,7 +102,9 @@ jobs:
           void twice(std::vector<int>& v) { for (int& x : v) x *= 2; }
           class Counter { int t = 0; public: void add(int n) { t += n; } int value() const { return t; } };
           '@ | Set-Content -Encoding utf8 mathx.cpp
-            "int triple(int x) { return 3 * x; }" | Set-Content plain.c
+            # a different source for each compiler, so the cached build is not reused
+            Add-Content mathx.cpp "// $compiler"
+            "int triple(int x) { return 3 * x; } // $compiler" | Set-Content plain.c
             @'
           import mathx
           import plain
@@ -123,6 +125,20 @@ jobs:
             if ($built -notcontains '11 True [2, 4] 5 12') { Write-Error "built program failed with $compiler"; exit 1 }
             Set-Location ..
           }
+      - name: Test a ready DLL with its header
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory ready | Out-Null
+          Set-Location ready
+          "__declspec(dllexport) double cube(double x) { return x * x * x; }" | Set-Content src.c
+          gcc -shared -static src.c -o vend.dll
+          "double cube(double x);" | Set-Content vend.h
+          Remove-Item src.c
+          "import vend`nptprint(cube(3))" | Set-Content -Encoding utf8 t.ptn
+          $env:PRISTERN_CXX = ''
+          $out = ..\pristern.exe t.ptn
+          $out
+          if ($out -notcontains '27.0') { Write-Error "header with DLL failed"; exit 1 }
       - name: Test Python bridge
         shell: pwsh
         run: |
