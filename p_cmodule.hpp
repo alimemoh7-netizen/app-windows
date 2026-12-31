@@ -591,8 +591,13 @@ void localIncludes(const fs::path& folder, const string& text, vector<string>& f
 }
 
 fs::path findTool(const string& name) {
+    // المترجم المرفق مع Pristern أولا، ثم ما في PATH
     vector<fs::path> folders;
+    for (const fs::path& own : {envPath("PRISTERN_COMPILER"), selfPath().parent_path() / "compiler" / "bin"})
+        if (!own.empty()) folders.push_back(own);
 #ifdef _WIN32
+    if (!envPath("LOCALAPPDATA").empty())
+        folders.push_back(envPath("LOCALAPPDATA") / "Programs" / "Pristern" / "compiler" / "bin");
     const char separator = ';';
     const string file = name + ".exe";
 #else
@@ -689,7 +694,7 @@ int compileMicrosoft(const fs::path& work, const fs::path& csource, const fs::pa
 #else
     (void)work; (void)csource; (void)library; (void)built; (void)log;
 #endif
-    throw runtime_error("importing C/C++ needs a C++ compiler: install MinGW-w64 (g++) or Visual Studio with C++");
+    throw runtime_error("importing C/C++ needs a compiler: install Pristern with PristernSetupCpp.exe (it includes one)");
 }
 
 struct Library {

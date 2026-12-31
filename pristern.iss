@@ -12,7 +12,11 @@ DisableProgramGroupPage=yes
 ; تثبيت للمستخدم الحالي دون صلاحيات المدير
 PrivilegesRequired=lowest
 OutputDir=.
+#ifdef WithCompiler
+OutputBaseFilename=PristernSetupCpp
+#else
 OutputBaseFilename=PristernSetup
+#endif
 SetupIconFile=pristern.ico
 UninstallDisplayIcon={app}\PristernIDLE.exe
 WizardStyle=modern
@@ -37,6 +41,10 @@ Source: "pristern.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "PristernIDLE.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "PristernApp.exe"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
 Source: "libs\*.ptn"; DestDir: "{app}\libs"; Flags: ignoreversion
+#ifdef WithCompiler
+; مترجم C و C++ المحمول (w64devkit) لاستيراد ملفات C و C++ دون تثبيت شيء
+Source: "compiler\*"; DestDir: "{app}\compiler"; Flags: ignoreversion recursesubdirs createallsubdirs
+#endif
 Source: "GUIDE.md"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
 Source: "examples\*.ptn"; DestDir: "{app}\examples"; Flags: ignoreversion skipifsourcedoesntexist
 

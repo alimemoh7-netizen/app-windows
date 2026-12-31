@@ -192,3 +192,53 @@ jobs:
           if (([Environment]::GetEnvironmentVariable('Path','User') -split ';') -notcontains $app) { Write-Error "PATH was not updated"; exit 1 }
           $u = Start-Process "$app\unins000.exe" -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES' -Wait -PassThru
           if ($u.ExitCode -ne 0) { Write-Error "uninstall failed"; exit 1 }
+      - name: Download the portable C and C++ compiler
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = 'v2.12.1'
+          gh release download $tag -R skeeto/w64devkit --pattern 'w64devkit-x64-*.7z.exe' --dir kit
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          $file = Get-ChildItem kit\*.7z.exe | Select-Object -First 1
+          $hash = (Get-FileHash $file -Algorithm SHA256).Hash.ToLower()
+          "compiler: $($file.Name) sha256:$hash"
+          $published = gh release view $tag -R skeeto/w64devkit --json assets -q ".assets[] | select(.name==`"$($file.Name)`") | .digest"
+          if ($published -ne "sha256:$hash") { Write-Error "the download does not match the published digest: $published"; exit 1 }
+          7z x $file.FullName -okit\out | Out-Null
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          Move-Item kit\out\w64devkit compiler
+          "Pristern includes w64devkit $tag (GCC and Mingw-w64) from https://github.com/skeeto/w64devkit",
+          "Source code and licenses: https://github.com/skeeto/w64devkit/releases/tag/$tag" | Set-Content compiler\NOTICE.txt
+      - name: Build installer with the compiler
+        shell: pwsh
+        run: |
+          $iscc = Get-ChildItem "${env:ProgramFiles(x86)}\Inno Setup*\ISCC.exe", "$env:ProgramFiles\Inno Setup*\ISCC.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
+          & $iscc.FullName /Q /DWithCompiler pristern.iss
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          "installer size: $([math]::Round((Get-Item PristernSetupCpp.exe).Length / 1MB)) MB"
+      - name: Test C++ import with only the included compiler
+        shell: pwsh
+        run: |
+          $p = Start-Process .\PristernSetupCpp.exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { Write-Error "install failed"; exit 1 }
+          $app = "$env:LOCALAPPDATA\Programs\Pristern"
+          $wanted = & "$app\compiler\bin\g++.exe" -dumpfullversion
+          # a folder with spaces and Arabic letters, and nothing else in PATH
+          $dir = Join-Path $env:RUNNER_TEMP 'my test مجلد'
+          New-Item -ItemType Directory $dir | Out-Null
+          Set-Location $dir
+          '#include <string>', 'std::string built_with() { return __VERSION__; }', 'int add(int a, int b) { return a + b; }' | Set-Content mathc.cpp
+          "int triple(int x) { return 3 * x; }" | Set-Content plain.c
+          "import mathc`nimport plain`nptprint(add(2, 3), triple(4))`nptprint(built_with())" | Set-Content -Encoding utf8 t.ptn
+          $env:PATH = "$env:SystemRoot\System32"
+          $env:PRISTERN_CXX = ''
+          $out = & "$app\pristern.exe" t.ptn
+          $out
+          "expected compiler: $wanted"
+          if ($out -notcontains '5 12') { Write-Error "import failed"; exit 1 }
+          if ($out -notcontains $wanted) { Write-Error "another compiler was used"; exit 1 }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Pristern-setup-cpp
+          path: PristernSetupCpp.exe

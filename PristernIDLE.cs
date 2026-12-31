@@ -276,6 +276,9 @@ class Shell : Form, IThemed
             info.RedirectStandardInput = true;
             info.RedirectStandardOutput = true;
             info.EnvironmentVariables["PRISTERN_GUI"] = "1";
+            // المترجم المثبت مع البرنامج لاستيراد ملفات C و C++
+            string compiler = Path.Combine(Path.GetDirectoryName(Application.ExecutablePath), "compiler\\bin");
+            if (Directory.Exists(compiler)) info.EnvironmentVariables["PRISTERN_COMPILER"] = compiler;
             info.EnvironmentVariables["PRISTERN_LIBS"] = Path.Combine(Path.GetDirectoryName(Application.ExecutablePath), "libs");
             info.StandardOutputEncoding = Encoding.UTF8;
             Process started = Process.Start(info);
