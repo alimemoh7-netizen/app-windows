@@ -489,6 +489,7 @@ Value call(const E& e) {
             guiCreate("Screen", args, screen);
             return screen;
         }
+        if (e->text == "tuple" && args.size() == 1 && args[0].type == Value::LIST) return tupleOf(*args[0].items);
         if (e->text == "is_list" && args.size() == 1) return Value::Bool(args[0].type == Value::LIST);
         if (e->text == "is_dict" && args.size() == 1) return Value::Bool(args[0].type == Value::DICT);
         if (e->text == "is_text" && args.size() == 1) return Value::Bool(args[0].type == Value::TEXT);
@@ -899,7 +900,7 @@ filesystem::path findModule(const string& name, const filesystem::path& local = 
 }
 
 // مكتبات جزء من المفسر نفسه فلا تنزل
-const set<string> nativeNames = {"time", "json", "sound", "requests", "opencv", "os", "re", "android",
+const set<string> nativeNames = {"_sqlite", "_img", "_sys", "_fs", "time", "json", "sound", "requests", "opencv", "os", "re", "android",
                                  "install", "kivy", "kive", "pyqt", "tkinter", "tekinter", "game"};
 
 map<string, string> bundle;               // ملفات البرنامج المدمجة داخل ملف exe
@@ -927,7 +928,7 @@ void importModule(const string& name) {
         runModule(name, source);
         return;
     }
-    if ((name == "time" || name == "json" || name == "sound" || name == "requests" || name == "opencv" || name == "os" || name == "re") && !ifstream(name + ".ptn")) {
+    if ((name == "time" || name == "json" || name == "sound" || name == "requests" || name == "opencv" || name == "os" || name == "re" || name == "_sqlite" || name == "_sys" || name == "_fs" || name == "_img") && !ifstream(name + ".ptn")) {
         nativeModules.insert(name);
         return;
     }

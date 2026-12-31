@@ -58,6 +58,35 @@ jobs:
           if ($out -notcontains '6') { Write-Error "library test printed: $out"; exit 1 }
           .\pristern.exe list
           if ($LASTEXITCODE -ne 0) { exit 1 }
+      - name: Test SQLite, zip and images
+        shell: pwsh
+        run: |
+          @'
+          import sqlite3
+          import shutil
+          import zipfile
+          from PIL import Image
+          let db = connect("ci.db")
+          db.execute("create table t(name text)")
+          db.execute("insert into t values (?)", ["مرحبا"])
+          db.commit()
+          ptprint("sql", db.execute("select count(*), max(name) = ? from t", ["مرحبا"]).fetchone())
+          db.close()
+          let made = _fs_makedirs("ci_src/مجلد")
+          writefile("ci_src/a.txt", "hello " * 100)
+          let arc = make_archive("ci_out", "zip", "ci_src")
+          unpack_archive(arc, "ci_un")
+          ptprint("zip", readfile("ci_un/a.txt") == readfile("ci_src/a.txt"))
+          rmtree("ci_un")
+          let im = Image.new("RGB", (20, 10), "red")
+          im.save("ci.png")
+          ptprint("img", Image.open("ci.png").getpixel((3, 3)))
+          '@ | Set-Content -Encoding utf8 ci_test.ptn
+          $out = .\pristern.exe ci_test.ptn
+          $out
+          foreach ($line in 'sql (1, 1)', 'zip True', 'img (255, 0, 0)') {
+            if ($out -notcontains $line) { Write-Error "missing: $line"; exit 1 }
+          }
       - name: Build app.ptn as a program
         shell: pwsh
         run: |

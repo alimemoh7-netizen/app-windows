@@ -10,6 +10,9 @@
 #include <cstdlib>
 #include <cstring>
 #include <chrono>
+#ifndef _WIN32
+#include <dlfcn.h>
+#endif
 #include <ctime>
 #include <thread>
 #include <filesystem>
@@ -37,6 +40,9 @@ struct UserError : runtime_error { using runtime_error::runtime_error; };
 #include "p_parser.hpp"
 #include "p_runtime.hpp"
 #include "p_images.hpp"
+#include "p_sqlite.hpp"
+#include "p_files.hpp"
+#include "p_pil.hpp"
 #include "p_system.hpp"
 #include "p_exec.hpp"
 #include "p_tools.hpp"
@@ -61,6 +67,7 @@ int main(int argc, char* argv[]) {
         argc = 1;
     } else if (readBundle(selfPath(), bundle)) {      // هذا الملف برنامج مبني
         istringstream source(bundle.at("__main__"));
+        programArgs.assign(argv, argv + argc);
         execute(loadLines(source, ""));
 #ifdef _WIN32
         unsigned long ids[2];                // فتح بنقرة مزدوجة: أبق النافذة حتى يقرأ المستخدم
@@ -83,6 +90,8 @@ int main(int argc, char* argv[]) {
     }
     if (argc > 2 && string(argv[1]) == "-c") {     // pristern -c "ptprint(1)"
         istringstream source(argv[2]);
+        programArgs.assign(argv + 2, argv + argc);
+        programArgs[0] = "-c";
         execute(loadLines(source, ""));
         return 0;
     }
@@ -97,6 +106,7 @@ int main(int argc, char* argv[]) {
         if (file) execute(loadLines(file, ""));
         else cout << (arabic() ? "خطأ: تعذر فتح الملف" : "Error: cannot open file") << endl;
     } else if (argc > 1) {                 // تشغيل ملف .ptn
+        programArgs.assign(argv + 1, argv + argc);
         ifstream file(argv[1]);
         if (!file) { cout << (arabic() ? "خطأ: تعذر فتح الملف" : "Error: cannot open file") << endl; return 1; }
         vector<Line> lines;

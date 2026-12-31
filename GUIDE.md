@@ -611,3 +611,70 @@ for (let i = 0, i < 4, i++):
     forward(100)
     right(90)
 ```
+
+## SQLite الحقيقية
+
+`import sqlite3` تعمل مثل Python، لكن دون اسم المكتبة قبل الدالة:
+
+```
+import sqlite3
+let db = connect("data.db")
+db.execute("create table if not exists people(name text, age int)")
+db.execute("insert into people values (?, ?)", ["علي", 20])
+db.commit()
+ptprint(db.execute("select * from people").fetchall())
+db.close()
+```
+
+- المكتبة القديمة `sqlite` (`sql_open` و`sql`) تستعمل الآن SQLite الحقيقية أيضًا، وملفات JSON القديمة تبقى تعمل.
+- القيمة الفارغة NULL تُقرأ `""`.
+- تحتاج Windows 10 أو أحدث. في المتصفح وتطبيق Android لا توجد `sqlite3`، و`sqlite` تبقى المحاكاة القديمة.
+
+## ملفات ونظام: sys و shutil و zipfile
+
+- `sys`: المتغيران `argv` و`platform` والدالة `exit()`.
+- `shutil`: `copy` `copyfile` `copytree` `rmtree` `move` `disk_usage` `make_archive` `unpack_archive`.
+- `zipfile`: ملفات zip حقيقية: `ZipFile(path, "r"/"w"/"a", ZIP_DEFLATED)`. تُكتب عند `close()`.
+- `shutil` و`zipfile` تعملان على الكمبيوتر فقط.
+- `rmtree` يحذف المجلد وكل ما فيه نهائيًا.
+- لا تستورد `copy` مع `shutil`: الاثنتان فيهما دالة باسم `copy`.
+
+## الصور: PIL
+
+```
+from PIL import Image, ImageDraw
+let im = Image.new("RGB", (200, 100), "white")
+let d = ImageDraw.Draw(im)
+d.rectangle([10, 10, 80, 60], fill="red", outline="black", width=2)
+im.save("a.png")
+```
+
+PNG و JPG و BMP، بألوان RGB وتدرج L فقط. لا شفافية ولا كتابة نص على الصورة. تعمل على الكمبيوتر فقط.
+
+## pygame (مبسطة وليست الأصلية)
+
+لا توجد حلقة `while running`. أعطِ `pygame.run` دالة ترسم إطارًا واحدًا:
+
+```
+import pygame
+let screen = pygame.display.set_mode((400, 300))
+let box = pygame.Rect(10, 10, 30, 30)
+def draw():
+    screen.fill((0, 0, 0))
+    pygame.draw.rect(screen, (255, 0, 0), box)
+def right():
+    box.move_ip(5, 0)
+pygame.on_key(K_RIGHT, right)
+pygame.run(draw, 30)
+```
+
+المفاتيح: الأسهم والمسافة. لا صور ولا صوت.
+
+## إضافات على المكتبات الحالية
+
+- `math`: `fsum` `fmod` `modf` `log1p` `expm1` `asinh` `acosh` `atanh` `sumprod`
+- `itertools`: `accumulate` `product` `permutations` `combinations` `repeat` `pairwise` `batched` `starmap`
+- `string`: `capwords` `whitespace` `printable`
+- `random`: `triangular` `expovariate` `normalvariate` `lognormvariate`
+- `datetime`: `date` `datetime` `timedelta`، والجمع والطرح بـ `add` و`sub`
+- دالة جاهزة جديدة: `tuple(list)`

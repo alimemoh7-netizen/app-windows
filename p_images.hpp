@@ -194,19 +194,10 @@ Image loadPng(const string& s) {
     return image;
 }
 
-string pngFile(const Image& image) {
-    string raw, out = "\x89PNG\r\n\x1a\n";
-    size_t row = (size_t)image.w * 3;
-    for (int y = 0; y < image.h; y++) {
-        raw += (char)1;                              // مرشح الفرق عن البكسل السابق
-        const unsigned char* p = &image.p[(size_t)y * row];
-        for (size_t k = 0; k < row; k++) {
-            size_t c = k - k % 3 + 2 - k % 3;        // من BGR إلى RGB
-            raw += (char)(p[c] - (k >= 3 ? p[c - 3] : 0));
-        }
-    }
+// ضغط deflate (يستعمله PNG وملفات zip)
+string deflateRaw(const string& raw) {
     // ضغط deflate بجدول ثابت مع بحث بسيط عن التكرار
-    string z = "\x78\x01";
+    string z;
     unsigned buffer = 0; int used = 0;
     auto put = [&](unsigned v, int n) {
         for (int k = 0; k < n; k++) {
@@ -245,6 +236,21 @@ string pngFile(const Image& image) {
     }
     symbol(256);
     if (used) z += (char)buffer;
+    return z;
+}
+
+string pngFile(const Image& image) {
+    string raw, out = "\x89PNG\r\n\x1a\n";
+    size_t row = (size_t)image.w * 3;
+    for (int y = 0; y < image.h; y++) {
+        raw += (char)1;                              // مرشح الفرق عن البكسل السابق
+        const unsigned char* p = &image.p[(size_t)y * row];
+        for (size_t k = 0; k < row; k++) {
+            size_t c = k - k % 3 + 2 - k % 3;        // من BGR إلى RGB
+            raw += (char)(p[c] - (k >= 3 ? p[c - 3] : 0));
+        }
+    }
+    string z = "\x78\x01" + deflateRaw(raw);
     unsigned a = 1, b = 0;
     for (unsigned char c : raw) { a = (a + c) % 65521; b = (b + a) % 65521; }
     auto big = [](unsigned n) { string r; for (int k = 3; k >= 0; k--) r += (char)(n >> (8 * k)); return r; };

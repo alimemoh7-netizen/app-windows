@@ -76,7 +76,7 @@ int buildProgram(int argc, char* argv[]) {
     if (!read(source, parts[0].second)) { say("خطأ: تعذر فتح الملف " + input, "Error: cannot open " + input); return 1; }
     set<string> seen;
     bool windows = false, plots = false, shows = false;
-    static const set<string> windowed = {"tkinter", "tekinter", "game", "turtle", "pyqt", "kivy", "kive", "android", "plot"};
+    static const set<string> windowed = {"tkinter", "tekinter", "game", "pygame", "turtle", "pyqt", "kivy", "kive", "android", "plot"};
     for (size_t n = 0; n < parts.size(); n++) {             // تضاف الوحدات أثناء المرور
         const string text = parts[n].second;
         if (text.find("show(") != string::npos) shows = true;

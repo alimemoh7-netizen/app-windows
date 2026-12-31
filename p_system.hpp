@@ -185,6 +185,34 @@ bool native(const string& name, const vector<Value>& a, Value& result) {
                 (name == "file_size" && need("os", 1)) || (name == "getcwd" && need("os", 0)) ||
                 (name == "path_join" && need("os", 2)))) {
         result = osCall(name, a);
+    } else if ((name == "_sqlite_available" && need("_sqlite", 0)) || (name == "_sqlite_open" && need("_sqlite", 1)) ||
+               (name == "_sqlite_close" && need("_sqlite", 1)) || (name == "_sqlite_script" && need("_sqlite", 2)) ||
+               (name == "_sqlite_run" && need("_sqlite", 3))) {
+        result = sqliteCall(name, a);
+    } else if ((name == "_sys_argv" && need("_sys", 0)) ||
+               (name == "_sys_platform" && need("_sys", 0)) ||
+               (name == "_sys_exit" && need("_sys", 1)) ||
+               (name == "_fs_copy" && need("_fs", 2)) ||
+               (name == "_fs_makedirs" && need("_fs", 1)) ||
+               (name == "_fs_inside" && need("_fs", 2)) ||
+               (name == "_fs_disk_usage" && need("_fs", 1)) ||
+               (name == "_zip_check" && need("_fs", 1)) ||
+               (name == "_zip_list" && need("_fs", 1)) ||
+               (name == "_zip_read" && need("_fs", 2)) ||
+               (name == "_zip_extract" && need("_fs", 3)) ||
+               (name == "_zip_write" && need("_fs", 4))) {
+        result = filesCall(name, a);
+    } else if ((name == "_img_new" && need("_img", 3)) ||
+               (name == "_img_open" && need("_img", 1)) ||
+               (name == "_img_close" && need("_img", 1)) ||
+               (name == "_img_save" && need("_img", 2)) ||
+               (name == "_img_size" && need("_img", 1)) ||
+               (name == "_img_get" && need("_img", 3)) ||
+               (name == "_img_put" && need("_img", 4)) ||
+               (name == "_img_paste" && need("_img", 4)) ||
+               (name == "_img_draw" && need("_img", 6)) ||
+               (name == "_img_op" && need("_img", 3))) {
+        result = pictureCall(name, a);
     } else if (name == "http_get" && need("requests", 1)) {
         result = httpGet(a[0]);
     } else if (name.rfind("cv_", 0) == 0 && nativeModules.count("opencv")) {
