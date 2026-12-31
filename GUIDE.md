@@ -678,3 +678,45 @@ pygame.run(draw, 30)
 - `random`: `triangular` `expovariate` `normalvariate` `lognormvariate`
 - `datetime`: `date` `datetime` `timedelta`، والجمع والطرح بـ `add` و`sub`
 - دالة جاهزة جديدة: `tuple(list)`
+
+## استيراد مكتبات C و C++
+
+ضع الملف بجانب برنامجك ثم استورده باسمه، واستدعِ دواله وأصنافه كأنها مكتوبة بـ Pristern:
+
+```
+// mathx.cpp
+int add(int a, int b = 10) { return a + b; }
+class Counter { int t = 0; public: void add(int n) { t += n; } int value() const { return t; } };
+```
+
+```
+import mathx
+ptprint(add(1))
+let c = Counter()
+c.add(5)
+ptprint(c.value())
+```
+
+- **المصدر:** `.cpp` و `.cc` و `.c`.
+- **مكتبة جاهزة:** ملف `name.h` ومعه `name.dll` أو `name.lib` أو `libname.a`. ملف `.hpp` المكتفي بذاته يعمل وحده.
+- **المترجم:** يلزم g++ (MinGW-w64) أو Visual Studio مع C++. يُترجم الملف أول مرة وعند تغييره فقط، ويُحفظ `name.prm.dll` بجانبه. هذا الملف يعمل بعدها دون مترجم.
+- لاختيار المترجم: متغير البيئة `PRISTERN_CXX` (مسار المترجم، أو `msvc`).
+- **الأنواع المدعومة:** الأعداد و`bool` و`char` و`std::string` و`char*` و`std::vector` ومصفوفات الأعداد. ما يعدّله الكود في القائمة يظهر فيها.
+- **لا تظهر في Pristern:** القوالب `template`، و`namespace`، والمؤشرات إلى كائنات أو `struct`، والمعاملات الزائدة (overload، يؤخذ أول تعريف فقط)، ودوال callback.
+- الكائنات لا تُحذف قبل نهاية البرنامج.
+- `pristern build` يضع ملفات `.prm.dll` بجانب البرنامج الناتج، فانشرها معه.
+- على الكمبيوتر فقط، لا في المتصفح ولا Android.
+- **تنبيه:** كود C/C++ له صلاحيات برنامج كامل، فلا تستورد ملفًا من مصدر لا تثق به. وخطأ مؤشر فيه يغلق البرنامج.
+
+## مكتبات Python
+
+إن كانت Python مثبتة على الجهاز تستعمل مكتباتها مباشرة:
+
+```
+from python import numpy as np
+let a = np.arange(6).reshape(2, 3)
+ptprint(a.sum())
+```
+
+- المكتبة تُثبّت في Python بـ `pip install`.
+- على الكمبيوتر فقط. لاختيار Python معينة: متغير البيئة `PRISTERN_PYTHON`.

@@ -1,11 +1,17 @@
 // جزء من مفسر Pristern، يُضمّن من pristern.cpp
 // ---------- القيم: عدد صحيح أو عشري أو نص أو لا شيء ----------
 struct Stmt;
+struct Value;
+struct PyRef { long long id; PyRef(long long i) : id(i) {} ~PyRef(); };   // كائن يعيش داخل Python
+string pyShow(const Value&, bool);
+bool pyTruth(const Value&);
+Value pyOperator(const string&, const Value&, const Value&);
 struct FileState { string name; fstream stream; bool readable = false, writable = false; };
 struct Value {
     bool frozen = false;                   // صف (tuple) لا يتغير
     shared_ptr<Stmt> fn;                   // دالة محفوظة في متغير أو lambda
     shared_ptr<FileState> file;            // ملف مفتوح بـ open
+    shared_ptr<PyRef> py;                  // كائن Python (نوعه OBJECT)
     enum Type { NONE, NUMBER, REAL, TEXT, LIST, BOOL, DICT, OBJECT } type = NONE;
     shared_ptr<vector<Value>> items;       // القائمة تُشارك بالمرجع مثل Python
     long long number = 0;
@@ -41,6 +47,7 @@ struct Value {
         return type == REAL ? real : (double)number;
     }
     bool truth() const {                   // الفارغ خطأ مثل Python
+        if (py) return pyTruth(*this);
         if (type == NONE) return false;
         if (type == TEXT) return !text.empty();
         if (type == LIST || type == DICT) return !items->empty();
@@ -63,6 +70,7 @@ struct Value {
         return r + q;
     }
     string show(int depth = 0) const {
+        if (py) return pyShow(*this, depth > 0);
         if (type == OBJECT && !text.empty() && text[0] == '@') return "<" + text.substr(1) + ">";
         if (type == OBJECT) return "<" + text + " object>";   // text = اسم الصنف
         if (type == DICT) {
@@ -146,6 +154,7 @@ Value& entry(Value& dict, const Value& key, bool create) {
 }
 
 bool equals(const Value& a, const Value& b, int depth = 0) {
+    if (a.py || b.py) return pyOperator("==", a, b).truth();
     if (a.type == Value::LIST && b.type == Value::LIST && a.frozen != b.frozen) return false;
     if (a.isNumeric() && b.isNumeric()) return a.asReal() == b.asReal();
     if (a.type != b.type) return false;
@@ -173,6 +182,7 @@ bool equals(const Value& a, const Value& b, int depth = 0) {
 
 // الترتيب < > <= >= للأعداد والنصوص والقوائم والصفوف
 bool ordered(const Value& a, const Value& b, const string& op, int depth = 0) {
+    if (a.py || b.py) return pyOperator(op, a, b).truth();
     int c;
     if (a.type == Value::TEXT && b.type == Value::TEXT) c = a.text.compare(b.text);
     else if (a.isNumeric() && b.isNumeric()) c = (a.asReal() > b.asReal()) - (a.asReal() < b.asReal());
@@ -230,6 +240,7 @@ long long toWhole(double d) {
 
 // العمليات الحسابية: + - * / // % **
 Value calculate(const string& op, const Value& x, const Value& y) {
+    if (x.py || y.py) return pyOperator(op, x, y);
     if (op == "+" && x.type == Value::LIST && y.type == Value::LIST) {
         vector<Value> joined = *x.items;
         joined.insert(joined.end(), y.items->begin(), y.items->end());

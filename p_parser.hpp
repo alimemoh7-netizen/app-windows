@@ -644,6 +644,38 @@ struct Program {
             p.pos++;
             s->kind = "import";
             s->name = moduleName(p.name("module"));
+            if (s->name == "python") {          // from python import numpy as np  |  from python.x.y import a, b
+                s->kind = "pyimport";
+                s->name.clear();
+                auto dotted = [&]() {
+                    string path = p.name("module");
+                    while (p.accept(".")) path += "." + p.name("module");
+                    return path;
+                };
+                auto item = [&](const string& name, const string& alias) {
+                    E one = make("name", name);
+                    one->names = {alias};
+                    s->args.push_back(one);
+                };
+                if (p.accept(".")) {
+                    s->name = dotted();
+                    p.expect("import");
+                    do {
+                        string name = p.name("name");
+                        item(name, p.accept("as") ? p.name("name") : name);
+                    } while (p.accept(","));
+                } else {
+                    p.expect("import");
+                    string path = dotted();
+                    string first = path.substr(0, path.find('.'));
+                    bool renamed = p.accept("as");
+                    if (!renamed && first != path) throw runtime_error("expected as");
+                    s->name = path;
+                    item("", renamed ? p.name("name") : path);
+                }
+                p.end();
+                return s;
+            }
             while (p.peek() == ".") { p.pos++; p.name("module"); }
             if (p.peek() != "import") throw runtime_error("expected import");
             p.pos++;

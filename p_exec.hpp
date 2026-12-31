@@ -358,6 +358,7 @@ Value builtinNamed(const string& name, const vector<Value>& args, const Named& n
 
 // يستدعي دالة محفوظة في متغير
 Value apply(const Value& f, const vector<Value>& args, const Named& named) {
+    if (f.py) return pyCall(f, args, named);
     if (!isFunction(f)) throw runtime_error("this value is not a function");
     string name = f.text.substr(4);
     if (f.fn) return invoke(f.fn, args, name, named);
@@ -448,6 +449,11 @@ Value sequences(const string& name, const vector<Value>& a) {
 Value call(const E& e) {
     Named named;
     Value* variable = findVariable(e->text);
+    if (variable && variable->py) {                // دالة أو صنف من Python
+        Value f = *variable;
+        vector<Value> args = evaluateArgs(e->kids, named);
+        return pyCall(f, args, named);
+    }
     if (variable && isFunction(*variable)) {       // دالة محفوظة: let h = g
         Value f = *variable;
         vector<Value> args = evaluateArgs(e->kids, named);
@@ -615,9 +621,11 @@ Value evaluate(const E& e) {
     }
     if (k == "slice") {
         Value from = evaluate(e->kids[1]), to = evaluate(e->kids[2]);
+        if (a.py) return pySlice(a, from, to, evaluate(e->kids[3]));
         return slice(a, from, to, evaluate(e->kids[3]));
     }
     if (k == "attr") {
+        if (a.py) return pyAttribute(a, e->text);
         if (a.type == Value::OBJECT && !a.text.empty() && a.text[0] == '@') {
             if (e->text == "text" && (a.text == "@Label" || a.text == "@Button" || a.text == "@Entry"))
                 return Value(widgets[(int)a.number].text);
@@ -641,6 +649,7 @@ Value evaluate(const E& e) {
         Named named;
         vector<Value> args = evaluateArgs(e->kids, named, 1);
         const string& method = e->text;
+        if (a.py) return pyMethod(a, method, args, named);
         if (a.file) { noNames(named, method); return fileMethod(a, method, args); }
         if (a.type == Value::OBJECT && !a.text.empty() && a.text[0] == '@') {
             if (method == "bind" && args.empty() && named.size() == 1 && named.begin()->first == "on_press")
@@ -748,6 +757,7 @@ Value evaluate(const E& e) {
     Value b = evaluate(e->kids[1]);
     if (k == "binary") return calculate(e->text, a, b);
     if (k == "in") {
+        if (b.py) return Value::Bool(pyContains(b, a));
         if (b.type == Value::DICT) return Value::Bool(findKey(b, a) >= 0);
         if (b.type == Value::LIST) {
             for (const Value& item : *b.items)
@@ -759,6 +769,7 @@ Value evaluate(const E& e) {
         return Value::Bool(b.text.find(a.text) != string::npos);
     }
     if (k == "index") {
+        if (a.py) return pyItem(a, b);
         if (a.type == Value::DICT) return entry(a, b, false);
         if (a.type == Value::LIST) return element(*a.items, b);
         if (a.type != Value::TEXT) throw runtime_error("this value cannot be indexed");
@@ -766,6 +777,7 @@ Value evaluate(const E& e) {
         return element(letters, b);
     }
     const string& op = e->text;                  // compare
+    if (a.py || b.py) return pyOperator(op, a, b);   // مصفوفة تعطي مصفوفة مثل Python
     if (op == "==" || op == "!=") return Value::Bool(equals(a, b) == (op == "=="));
     return Value::Bool(ordered(a, b, op));
 }
@@ -786,6 +798,21 @@ void assign(const S& s) {
     Value v = evaluate(s->value);
     Value* target = findVariable(s->name);   // بعد الحساب لأن القائمة قد تتغير
     for (size_t n = 0; n < steps.size(); n++) {
+        if (target->py) {                    // حقل أو عنصر داخل كائن Python
+            if (part) throw runtime_error("only list and dictionary items can be changed");
+            Value object = *target;
+            for (; n + 1 < steps.size(); n++)
+                object = s->args[n]->kind == "field" ? pyAttribute(object, steps[n].text) : pyItem(object, steps[n]);
+            bool field = s->args[n]->kind == "field";
+            Value next = v;
+            if (s->op != "=") {
+                Value now = field ? pyAttribute(object, steps[n].text) : pyItem(object, steps[n]);
+                next = calculate(s->op.substr(0, s->op.size() - 1), now, v);
+            }
+            if (field) pySetAttribute(object, steps[n].text, next);
+            else pySetItem(object, steps[n], next);
+            return;
+        }
         if (target->type == Value::OBJECT && !target->text.empty() && target->text[0] == '@') {
             // self.widget.text = ... أيضا
             if (n + 1 != steps.size() || s->args[n]->kind != "field" || steps[n].text != "text" || part)
@@ -900,8 +927,10 @@ filesystem::path findModule(const string& name, const filesystem::path& local = 
 }
 
 // مكتبات جزء من المفسر نفسه فلا تنزل
-const set<string> nativeNames = {"_sqlite", "_img", "_sys", "_fs", "time", "json", "sound", "requests", "opencv", "os", "re", "android",
+const set<string> nativeNames = {"python", "_sqlite", "_img", "_sys", "_fs", "time", "json", "sound", "requests", "opencv", "os", "re", "android",
                                  "install", "kivy", "kive", "pyqt", "tkinter", "tekinter", "game"};
+
+#include "p_cmodule.hpp"
 
 map<string, string> bundle;               // ملفات البرنامج المدمجة داخل ملف exe
 
@@ -949,6 +978,15 @@ void importModule(const string& name) {
     filesystem::path found = findModule(name);
     ifstream source;
     if (!found.empty()) source.open(found);
+    if (!source.is_open()) {
+        filesystem::path native = findCModule(name);        // مكتبة C أو C++
+        if (!native.empty()) {
+            istringstream code(cmod::load(name, native));
+            nativeModules.insert("_ffi");
+            runModule(name, code);
+            return;
+        }
+    }
     if (!source.is_open()) throw runtime_error("cannot find module " + name + ", run: pristern install " + name);
     runModule(name, source);
 }
@@ -995,6 +1033,13 @@ Signal execute(const S& s) {
         if (classes.count(s->name)) throw runtime_error(s->name + " already exists");
         for (const S& method : s->body) method->values = evaluateAll(method->defaults);
         classes[s->name] = s;
+    } else if (k == "pyimport") {
+        vector<string> names, aliases;
+        for (const E& item : s->args) {
+            if (!item->text.empty()) names.push_back(item->text);
+            aliases.push_back(item->names[0]);
+        }
+        pyImport(s->name, names, aliases);
     } else if (k == "import") {
         importModule(s->name);
     } else if (k == "global") {

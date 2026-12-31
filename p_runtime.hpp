@@ -9,7 +9,14 @@ Signal run(const Block& block);
 void send(const vector<string>& fields);
 
 vector<Value> itemsOf(const Value& source);
+vector<Value> pyItems(const Value&);
+Value pyNumber(const string&, const Value&);
+Value pyLength(const Value&);
 Value builtin(const string& name, const vector<Value>& a) {
+    if (!a.empty() && a[0].py) {
+        if (name == "len") return pyLength(a[0]);
+        if (name == "int" || name == "float" || name == "abs") return pyNumber(name, a[0]);
+    }
     if (name == "install" || name == "installed") {
         namespace fs = std::filesystem;
         if (!installReady) throw runtime_error("write import install first");
@@ -558,6 +565,7 @@ vector<Value> itemsOf(const Value& source) {
     if (source.type == Value::LIST) return *source.items;
     if (source.type == Value::TEXT) return characters(source.text);
     if (source.type == Value::DICT) return *source.keys;
+    if (source.py) return pyItems(source);
     if (source.file) {
         if (!source.file->readable) throw runtime_error("this file is not open for reading");
         vector<Value> lines;
@@ -574,7 +582,7 @@ vector<Value> itemsOf(const Value& source) {
 
 // يوزع قيمة على عدة أسماء
 vector<Value> unpack(const Value& v, size_t count) {
-    if (v.type != Value::LIST && v.type != Value::TEXT) throw runtime_error("cannot unpack this value");
+    if (v.type != Value::LIST && v.type != Value::TEXT && !v.py) throw runtime_error("cannot unpack this value");
     vector<Value> parts = itemsOf(v);
     if (parts.size() != count)
         throw runtime_error("expected " + to_string(count) + " values to unpack, got " + to_string(parts.size()));

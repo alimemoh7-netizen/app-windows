@@ -74,6 +74,7 @@ int buildProgram(int argc, char* argv[]) {
     };
     vector<pair<string, string>> parts(1, {"__main__", ""});
     if (!read(source, parts[0].second)) { say("خطأ: تعذر فتح الملف " + input, "Error: cannot open " + input); return 1; }
+    vector<pair<string, filesystem::path>> natives;    // مكتبات C/C++ تنسخ بجانب البرنامج
     set<string> seen;
     bool windows = false, plots = false, shows = false;
     static const set<string> windowed = {"tkinter", "tekinter", "game", "pygame", "turtle", "pyqt", "kivy", "kive", "android", "plot"};
@@ -87,6 +88,7 @@ int buildProgram(int argc, char* argv[]) {
             filesystem::path found = findModule(name, folder);
             if (!found.empty() && read(found, module)) parts.push_back({name, module});
             else if (windowed.count(name)) windows = true;
+            else if (!nativeNames.count(name) && !findCModule(name, folder).empty()) natives.push_back({name, findCModule(name, folder)});
             else if (!nativeNames.count(name)) {
                 say("خطأ: المكتبة غير موجودة: " + name + " (pristern install " + name + ")",
                     "Error: missing library " + name + " (pristern install " + name + ")");
@@ -145,6 +147,28 @@ int buildProgram(int argc, char* argv[]) {
     filesystem::permissions(target, filesystem::perms::owner_exec | filesystem::perms::group_exec,
                             filesystem::perm_options::add, failed);
 #endif
+    for (const auto& native : natives) {
+        try {
+            filesystem::path made = cmod::ensureBuilt(native.first, native.second);
+            filesystem::path beside = target.parent_path() / filesystem::u8path(native.first + cmoduleSuffix);
+            if (!filesystem::equivalent(made, beside, failed))
+                filesystem::copy_file(made, beside, filesystem::copy_options::overwrite_existing);
+            say("انشر هذا الملف مع البرنامج: " + beside.u8string(), "Ship this file with the program: " + beside.u8string());
+#ifdef _WIN32
+            for (const string& dll : {native.first + ".dll", "lib" + native.first + ".dll"}) {
+                filesystem::path from = native.second.parent_path() / filesystem::u8path(dll);
+                filesystem::path to = target.parent_path() / filesystem::u8path(dll);
+                if (filesystem::is_regular_file(from, failed) && !filesystem::equivalent(from, to, failed)) {
+                    filesystem::copy_file(from, to, filesystem::copy_options::overwrite_existing);
+                    say("ومعه: " + to.u8string(), "And also: " + to.u8string());
+                }
+            }
+#endif
+        } catch (const exception& e) {
+            say("خطأ في المكتبة " + native.first + ": " + e.what(), "Error in library " + native.first + ": " + e.what());
+            return 1;
+        }
+    }
     say("تم: " + target.u8string() + (mode == "window" ? "  (برنامج نوافذ)" : "  (برنامج طرفية)"),
         "Built: " + target.u8string() + (mode == "window" ? "  (window program)" : "  (console program)"));
     return 0;
@@ -255,7 +279,7 @@ int packageCommand(int argc, char* argv[]) {
         }
         say("تم: " + name, "Installed: " + name);
         for (const string& needed : importsOf(text))
-            if (!nativeNames.count(needed) && findModule(needed).empty()) names.push_back(needed);
+            if (!nativeNames.count(needed) && findModule(needed).empty() && findCModule(needed).empty()) names.push_back(needed);
     }
     return status;
 }

@@ -20,6 +20,12 @@
 #include <regex>
 #ifdef _WIN32
 #include <io.h>
+#include <fcntl.h>
+#include <process.h>
+#else
+#include <csignal>
+#include <sys/wait.h>
+#include <unistd.h>
 #endif
 #include <fstream>
 #include <iostream>
@@ -44,7 +50,9 @@ struct UserError : runtime_error { using runtime_error::runtime_error; };
 #include "p_files.hpp"
 #include "p_pil.hpp"
 #include "p_system.hpp"
+#include "p_pydecl.hpp"
 #include "p_exec.hpp"
+#include "p_python.hpp"
 #include "p_tools.hpp"
 
 int main(int argc, char* argv[]) {
@@ -83,6 +91,7 @@ int main(int argc, char* argv[]) {
         string command = argv[1];
         if (command == "install" || command == "list" || command == "update" || command == "remove")
             return packageCommand(argc, argv);
+        if (command == "pip") return pipCommand(argc, argv);
     }
     if (argc > 1 && string(argv[1]) == "--version") {
         cout << "Pristern 2.5" << endl;

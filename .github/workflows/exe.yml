@@ -87,6 +87,49 @@ jobs:
           foreach ($line in 'sql (1, 1)', 'zip True', 'img (255, 0, 0)') {
             if ($out -notcontains $line) { Write-Error "missing: $line"; exit 1 }
           }
+      - name: Test C and C++ import
+        shell: pwsh
+        run: |
+          foreach ($compiler in 'g++', 'msvc') {
+            $dir = "ffi_$($compiler -replace '\+','p')"
+            New-Item -ItemType Directory $dir | Out-Null
+            Set-Location $dir
+            @'
+          #include <string>
+          #include <vector>
+          int add(int a, int b = 10) { return a + b; }
+          std::string greet(const std::string& n) { return "مرحبا " + n; }
+          void twice(std::vector<int>& v) { for (int& x : v) x *= 2; }
+          class Counter { int t = 0; public: void add(int n) { t += n; } int value() const { return t; } };
+          '@ | Set-Content -Encoding utf8 mathx.cpp
+            "int triple(int x) { return 3 * x; }" | Set-Content plain.c
+            @'
+          import mathx
+          import plain
+          let xs = [1, 2]
+          twice(xs)
+          let c = Counter()
+          c.add(5)
+          ptprint(add(1), greet("x") == "مرحبا x", xs, c.value(), triple(4))
+          '@ | Set-Content -Encoding utf8 t.ptn
+            if ($compiler -eq 'msvc') { $env:PRISTERN_CXX = 'msvc' } else { $env:PRISTERN_CXX = '' }
+            $out = ..\pristern.exe t.ptn
+            $out
+            if ($out -notcontains '11 True [2, 4] 5 12') { Write-Error "C/C++ import failed with $compiler"; exit 1 }
+            ..\pristern.exe build t.ptn
+            $env:PRISTERN_CXX = 'C:\no-compiler.exe'
+            Remove-Item mathx.cpp, plain.c
+            $built = .\t.exe
+            if ($built -notcontains '11 True [2, 4] 5 12') { Write-Error "built program failed with $compiler"; exit 1 }
+            Set-Location ..
+          }
+      - name: Test Python bridge
+        shell: pwsh
+        run: |
+          "from python import math`nptprint(math.factorial(5))" | Set-Content -Encoding utf8 py_test.ptn
+          $out = .\pristern.exe py_test.ptn
+          $out
+          if ($out -notcontains '120') { Write-Error "Python bridge failed"; exit 1 }
       - name: Build app.ptn as a program
         shell: pwsh
         run: |

@@ -1,4 +1,5 @@
 // جزء من مفسر Pristern، يُضمّن من pristern.cpp
+Value cmoduleCall(const vector<Value>&);   // استدعاء دالة من مكتبة C/C++
 // ---------- مكتبة re: نحول UTF-8 إلى حروف كاملة حتى تعمل مع العربية ----------
 wstring wide(const string& s, size_t limit) {
     wstring out;
@@ -213,6 +214,8 @@ bool native(const string& name, const vector<Value>& a, Value& result) {
                (name == "_img_draw" && need("_img", 6)) ||
                (name == "_img_op" && need("_img", 3))) {
         result = pictureCall(name, a);
+    } else if (name == "_ffi_call" && a.size() == 2) {
+        result = cmoduleCall(a);
     } else if (name == "http_get" && need("requests", 1)) {
         result = httpGet(a[0]);
     } else if (name.rfind("cv_", 0) == 0 && nativeModules.count("opencv")) {
