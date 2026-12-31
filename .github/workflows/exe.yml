@@ -203,8 +203,7 @@ jobs:
           $file = Get-ChildItem kit\*.7z.exe | Select-Object -First 1
           $hash = (Get-FileHash $file -Algorithm SHA256).Hash.ToLower()
           "compiler: $($file.Name) sha256:$hash"
-          $published = gh release view $tag -R skeeto/w64devkit --json assets -q ".assets[] | select(.name==`"$($file.Name)`") | .digest"
-          if ($published -ne "sha256:$hash") { Write-Error "the download does not match the published digest: $published"; exit 1 }
+          if ("sha256:$hash" -ne 'sha256:4b83a2d99084cd47a63d7845cfcf6cb21423a2b941ef59f7b17d152d82e3333a') { Write-Error "the download does not match the expected file"; exit 1 }
           7z x $file.FullName -okit\out | Out-Null
           if ($LASTEXITCODE -ne 0) { exit 1 }
           Move-Item kit\out\w64devkit compiler
