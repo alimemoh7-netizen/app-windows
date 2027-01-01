@@ -11,6 +11,8 @@
 
 #include <climits>
 
+Value ppmCall(const string&, const vector<Value>&);   // في p_tools.hpp
+
 namespace formats {
 
 // ----- البايتات قائمة أعداد من 0 إلى 255 -----

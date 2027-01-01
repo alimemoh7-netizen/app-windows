@@ -256,6 +256,11 @@ bool native(const string& name, const vector<Value>& a, Value& result) {
                (name == "_pg_sound" && need("_pg", 2)) ||
                (name == "_pg_quit" && need("_pg", 0))) {
         result = gameCall(name, a);
+    } else if ((name == "_ppm_run" && need("_ppm", 2)) ||
+               (name == "_ppm_python" && need("_ppm", 1)) ||
+               (name == "_ppm_list" && need("_ppm", 0)) ||
+               (name == "_ppm_index" && need("_ppm", 0))) {
+        result = ppmCall(name, a);
     } else if (name == "_ffi_call" && a.size() == 2) {
         result = cmoduleCall(a);
     } else if (name == "http_get" && need("requests", 1)) {

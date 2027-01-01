@@ -144,6 +144,21 @@ jobs:
           foreach ($line in 'struct (1000, 7)', "pickle {'a': [1, (2, None)]}", 'decimal 0.3', 'xml ok', 'run 0 hello', 'shell from-shell', 'code 3', 'text True', 'key 97 a', 'mouse (20, 30) 1', 'quit True') {
             if ($out -notcontains $line) { Write-Error "missing: $line"; exit 1 }
           }
+      - name: Test ppm (install a library from GitHub)
+        shell: pwsh
+        run: |
+          @'
+          import ppm
+          ptprint("search", "zipfile" in ppm.search("zip"))
+          ptprint("install", ppm.install("uuid"))
+          ptprint("where", ppm.info("uuid")["where"])
+          ptprint("remove", ppm.uninstall("uuid"))
+          '@ | Set-Content -Encoding utf8 ci_ppm.ptn
+          $out = .\pristern.exe ci_ppm.ptn
+          $out
+          foreach ($line in 'search True', 'install True', 'where downloaded', 'remove True') {
+            if ($out -notcontains $line) { Write-Error "missing: $line"; exit 1 }
+          }
       - name: Test C and C++ import
         shell: pwsh
         run: |

@@ -60,6 +60,23 @@ pristern remove pandas        # حذف النسخة المنزلة
 
 المتصفح وAndroid يبقيان بمكتباتهما المدمجة، ولا يعمل فيهما `install`. أما VS Code فيستعمل مكتبات اللغة المثبتة.
 
+### ppm: التثبيت من داخل البرنامج
+
+```
+import ppm
+ptprint(ppm.search("zip"))          # البحث في المستودع
+ppm.install("uuid")                 # أو ppm.install("csv", "math")
+ptprint(ppm.info("uuid"))
+ppm.show()                          # المكتبات الموجودة على الجهاز
+ppm.update("uuid")
+ppm.uninstall("uuid")               # للمكتبات المنزلة فقط
+ppm.freeze()                        # يكتب requirements.txt
+ppm.install_requirements()
+ppm.python("numpy")                 # مكتبة Python، تحتاج Python مثبتة
+```
+
+في `pristern.exe` على الكمبيوتر فقط، وتحتاج إلى الإنترنت.
+
 ### مكتبات إضافية
 
 | المكتبة | أهم ما فيها |

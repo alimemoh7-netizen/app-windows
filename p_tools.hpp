@@ -284,3 +284,60 @@ int packageCommand(int argc, char* argv[]) {
     return status;
 }
 
+
+// ---------- أساس مكتبة ppm: تثبيت المكتبات من داخل البرنامج ----------
+Value ppmCall(const string& name, const vector<Value>& a) {
+    auto words = [&](const vector<string>& all) {                 // مثل: pristern install a b
+        static vector<string> keep;
+        keep = all;
+        vector<char*> argv = {(char*)"pristern"};
+        for (string& w : keep) argv.push_back((char*)w.c_str());
+        return argv;
+    };
+    if (name == "_ppm_run" || name == "_ppm_python") {
+        vector<string> all = {name == "_ppm_run" ? a[0].show() : "pip"};
+        const Value& rest = a[name == "_ppm_run" ? 1 : 0];
+        if (rest.type != Value::LIST) throw runtime_error("a list of names is needed");
+        if (name == "_ppm_run" && all[0] != "install" && all[0] != "remove" && all[0] != "update")
+            throw runtime_error("unknown package command " + all[0]);
+        for (const Value& v : *rest.items) all.push_back(v.show());
+        cout << flush;
+        vector<char*> argv = words(all);
+        int argc = (int)argv.size();
+        argv.push_back(nullptr);
+        return Value((long long)(name == "_ppm_run" ? packageCommand(argc, argv.data()) : pipCommand(argc, argv.data())));
+    }
+    if (name == "_ppm_list") {                                    // [الاسم، المكان، المسار]
+        filesystem::path folder = userLibs();
+        map<string, vector<Value>> all;
+        for (const filesystem::path& dir : {envPath("PRISTERN_LIBS"), folder, selfPath().parent_path() / "libs"}) {
+            if (dir.empty()) continue;
+            error_code missing;
+            for (filesystem::directory_iterator it(dir, missing), end; !missing && it != end; it.increment(missing))
+                if (it->path().extension() == ".ptn") {
+                    string lib = it->path().stem().u8string();
+                    all.insert({lib, {Value(lib), Value(string(dir == folder ? "downloaded" : "bundled")), Value(it->path().u8string())}});
+                }
+        }
+        vector<Value> out;
+        for (const auto& lib : all) out.push_back(Value::List(lib.second));
+        return Value::List(out);
+    }
+    if (name == "_ppm_index") {                                   // فهرس مكتبات المستودع
+        const char* custom = getenv("PRISTERN_REPO");
+        string base = custom ? custom : "https://raw.githubusercontent.com/alimemoh7-netizen/pristern-libs/main/";
+        if (base.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789:/._-") != string::npos)
+            throw runtime_error("invalid repository address");
+        if (base.back() != '/') base += '/';
+        filesystem::path target = filesystem::temp_directory_path() /
+            ("pristern_index_" + to_string((long long)chrono::steady_clock::now().time_since_epoch().count()));
+        if (!download("index.txt", target, base)) throw runtime_error("cannot download the library index (check the internet)");
+        ifstream file(target, ios::binary);
+        string text((istreambuf_iterator<char>(file)), istreambuf_iterator<char>());
+        file.close();
+        error_code failed;
+        filesystem::remove(target, failed);
+        return Value(text);
+    }
+    throw runtime_error("unknown function " + name);
+}
