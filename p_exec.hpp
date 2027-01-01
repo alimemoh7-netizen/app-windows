@@ -927,7 +927,7 @@ filesystem::path findModule(const string& name, const filesystem::path& local = 
 }
 
 // مكتبات جزء من المفسر نفسه فلا تنزل
-const set<string> nativeNames = {"python", "_ppm", "_pg", "_struct", "_pickle", "_decimal_", "_xml", "_proc", "_sqlite", "_img", "_sys", "_fs", "time", "json", "sound", "requests", "opencv", "os", "re", "android",
+const set<string> nativeNames = {"python", "_net", "_z", "_tar", "_ppm", "_pg", "_struct", "_pickle", "_decimal_", "_xml", "_proc", "_sqlite", "_img", "_sys", "_fs", "time", "json", "sound", "requests", "opencv", "os", "re", "android",
                                  "install", "kivy", "kive", "pyqt", "tkinter", "tekinter", "game"};
 
 #include "p_cmodule.hpp"
@@ -957,7 +957,7 @@ void importModule(const string& name) {
         runModule(name, source);
         return;
     }
-    if ((name == "time" || name == "json" || name == "sound" || name == "requests" || name == "opencv" || name == "os" || name == "re" || name == "_sqlite" || name == "_sys" || name == "_fs" || name == "_img" || name == "_pg" || name == "_struct" || name == "_pickle" || name == "_decimal_" || name == "_xml" || name == "_proc" || name == "_ppm") && !ifstream(name + ".ptn")) {
+    if ((name == "time" || name == "json" || name == "sound" || name == "requests" || name == "opencv" || name == "os" || name == "re" || name == "_sqlite" || name == "_sys" || name == "_fs" || name == "_img" || name == "_pg" || name == "_struct" || name == "_pickle" || name == "_decimal_" || name == "_xml" || name == "_proc" || name == "_ppm" || name == "_z" || name == "_tar" || name == "_net") && !ifstream(name + ".ptn")) {
         nativeModules.insert(name);
         return;
     }

@@ -12,6 +12,12 @@
 #include <chrono>
 #ifndef _WIN32
 #include <dlfcn.h>
+#include <sys/socket.h>
+#include <netinet/in.h>
+#include <netdb.h>
+#include <poll.h>
+#include <fcntl.h>
+#include <unistd.h>
 #endif
 #include <ctime>
 #include <thread>
@@ -51,6 +57,8 @@ struct UserError : runtime_error { using runtime_error::runtime_error; };
 #include "p_pil.hpp"
 #include "p_formats.hpp"
 #include "p_pygame.hpp"
+#include "p_compress.hpp"
+#include "p_net.hpp"
 #include "p_system.hpp"
 #include "p_pydecl.hpp"
 #include "p_exec.hpp"

@@ -261,6 +261,34 @@ bool native(const string& name, const vector<Value>& a, Value& result) {
                (name == "_ppm_list" && need("_ppm", 0)) ||
                (name == "_ppm_index" && need("_ppm", 0))) {
         result = ppmCall(name, a);
+    } else if ((name == "_z_compress" && need("_z", 2)) ||
+               (name == "_z_decompress" && need("_z", 3)) ||
+               (name == "_z_crc32" && need("_z", 1)) ||
+               (name == "_z_adler32" && need("_z", 1)) ||
+               (name == "_gz_write" && need("_z", 3)) ||
+               (name == "_gz_read" && need("_z", 2)) ||
+               (name == "_tar_list" && need("_tar", 1)) ||
+               (name == "_tar_read" && need("_tar", 3)) ||
+               (name == "_tar_extract" && need("_tar", 3)) ||
+               (name == "_tar_write" && need("_tar", 3))) {
+        result = compressCall(name, a);
+    } else if ((name == "_sock_connect" && need("_net", 3)) ||
+               (name == "_sock_listen" && need("_net", 3)) ||
+               (name == "_sock_accept" && need("_net", 1)) ||
+               (name == "_sock_port" && need("_net", 1)) ||
+               (name == "_sock_timeout" && need("_net", 2)) ||
+               (name == "_sock_send" && need("_net", 2)) ||
+               (name == "_sock_recv" && need("_net", 3)) ||
+               (name == "_sock_close" && need("_net", 1)) ||
+               (name == "_http_read" && need("_net", 1)) ||
+               (name == "_http_file" && need("_net", 4)) ||
+               (name == "_bytes_text" && need("_net", 1)) ||
+               (name == "_text_bytes" && need("_net", 1)) ||
+               (name == "_url_quote" && need("_net", 3)) ||
+               (name == "_url_unquote" && need("_net", 2)) ||
+               (name == "_web_request" && need("_net", 6)) ||
+               (name == "_web_mail" && need("_net", 10))) {
+        result = netCall(name, a);
     } else if (name == "_ffi_call" && a.size() == 2) {
         result = cmoduleCall(a);
     } else if (name == "http_get" && need("requests", 1)) {

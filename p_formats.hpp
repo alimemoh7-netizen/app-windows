@@ -11,6 +11,8 @@
 
 #include <climits>
 
+Value compressCall(const string&, const vector<Value>&);   // في p_compress.hpp
+Value netCall(const string&, const vector<Value>&);        // في p_net.hpp
 Value ppmCall(const string&, const vector<Value>&);   // في p_tools.hpp
 
 namespace formats {

@@ -703,6 +703,7 @@ struct Program {
                 s->name = dot == string::npos ? quoted : quoted.substr(0, dot);
             } else {
                 s->name = moduleName(p.name("module"));
+                while (p.accept(".")) p.name("module");    // import http.server
             }
             p.end();
             return s;

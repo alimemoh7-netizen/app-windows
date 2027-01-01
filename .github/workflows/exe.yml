@@ -159,6 +159,50 @@ jobs:
           foreach ($line in 'search True', 'install True', 'where downloaded', 'remove True') {
             if ($out -notcontains $line) { Write-Error "missing: $line"; exit 1 }
           }
+      - name: Test compression and network libraries
+        shell: pwsh
+        run: |
+          @'
+          import zlib
+          import gzip
+          import tarfile
+          ptprint("zlib", zlib.text(zlib.compress("abc" * 100)) == "abc" * 100)
+          gzip.write_text("ci.gz", "مرحبا")
+          ptprint("gzip", gzip.read_text("ci.gz"))
+          let t = tarfile.open("ci.tar.gz", "w:gz")
+          t.addtext("dir/a.txt", "inside")
+          t.close()
+          ptprint("tar", tarfile.open("ci.tar.gz").read("dir/a.txt"))
+          '@ | Set-Content -Encoding utf8 ci_zip.ptn
+          @'
+          from http.server import HTTPServer, BaseHTTPRequestHandler
+          class Hello(BaseHTTPRequestHandler):
+              def do_GET(self):
+                  self.send_response(200)
+                  self.end_headers()
+                  self.wfile.write("hello " + self.path)
+              def do_POST(self):
+                  let body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
+                  self.send_response(200)
+                  self.end_headers()
+                  self.wfile.write("got " + body)
+                  self.server.shutdown()
+          HTTPServer(("127.0.0.1", 8765), Hello()).serve_forever()
+          '@ | Set-Content -Encoding utf8 ci_server.ptn
+          @'
+          from urllib import request, parse
+          ptprint("get", request.urlopen("http://127.0.0.1:8765/a?" + parse.urlencode({"q": "x y"})).read())
+          ptprint("post", request.urlopen("http://127.0.0.1:8765/p", data="a=1").read())
+          '@ | Set-Content -Encoding utf8 ci_client.ptn
+          $out = .\pristern.exe ci_zip.ptn
+          $server = Start-Process .\pristern.exe -ArgumentList 'ci_server.ptn' -PassThru -NoNewWindow -RedirectStandardOutput ci_server.out
+          Start-Sleep 2
+          $out += .\pristern.exe ci_client.ptn
+          $out
+          if (-not $server.WaitForExit(15000)) { $server.Kill(); Write-Error "server did not stop"; exit 1 }
+          foreach ($line in 'zlib True', 'gzip مرحبا', 'tar inside', 'get hello /a?q=x+y', 'post got a=1') {
+            if ($out -notcontains $line) { Write-Error "missing: $line"; exit 1 }
+          }
       - name: Test C and C++ import
         shell: pwsh
         run: |

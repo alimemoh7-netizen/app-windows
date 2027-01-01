@@ -726,6 +726,66 @@ pygame.quit()
 - `argparse.ArgumentParser` و`add_argument` و`parse_args`. التشغيل: `pristern app.ptn 5 -v`. بلا أوامر فرعية.
 - لا توجد `threading`: المفسر ينفذ خيطًا واحدًا.
 
+## الضغط والأرشفة: zlib و gzip و tarfile
+
+متوافقة مع ملفات Python. لا يوجد نوع bytes، فالبيانات المضغوطة قائمة أعداد.
+
+```
+import zlib
+import gzip
+import tarfile
+let small = zlib.compress("hello " * 100)
+ptprint(len(small), zlib.text(small))
+gzip.write_text("log.gz", "line\n")
+let t = tarfile.open("backup.tar.gz", "w:gz")
+t.addtext("a.txt", "content")
+t.close()
+tarfile.open("backup.tar.gz").extractall("restored")
+```
+
+## الشبكة: urllib و socket و http.server و smtplib
+
+تعمل في `pristern.exe` على الكمبيوتر فقط.
+
+```
+from urllib import request, parse
+let r = request.urlopen("https://example.com/?" + parse.urlencode({"q": "مرحبا"}))
+ptprint(r.status, r.read())
+request.urlretrieve("https://example.com/", "page.html")
+```
+
+`read()` تعيد نصًا لا bytes. الرموز 400 فأعلى ترمي خطأ `HTTPError`.
+
+خادم ملفات لمجلد (مثل `python -m http.server`):
+
+```
+import http.server
+http.server.serve(8000, ".")
+```
+
+الاسم `""` يفتح الخادم لأجهزة شبكتك. في الخادم المخصص تمرر **كائنًا** لا صنفًا: `HTTPServer(("127.0.0.1", 8000), Hello())`، ويعالج طلبًا واحدًا في كل مرة.
+
+`socket`: اتصال TCP عبر IPv4. `recv` تعيد قائمة أعداد و`recv_text` نصًا.
+
+البريد:
+
+```
+import smtplib
+from email.message import EmailMessage
+let msg = EmailMessage()
+msg.set_header("Subject", "مرحبا")
+msg.set_header("From", "me@gmail.com")
+msg.set_header("To", "friend@example.com")
+msg.set_content("نص الرسالة")
+let server = smtplib.SMTP("smtp.gmail.com", 587)
+server.starttls()
+server.login("me@gmail.com", "app password")
+server.send_message(msg)
+server.quit()
+```
+
+استعمل `set_header` بدل `msg["Subject"]`. لا تكتب كلمة المرور داخل ملف تشاركه.
+
 ## القيمة None
 
 `None` و`x is None` و`x is not None` تعمل مثل Python.
