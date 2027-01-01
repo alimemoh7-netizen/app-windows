@@ -214,6 +214,48 @@ bool native(const string& name, const vector<Value>& a, Value& result) {
                (name == "_img_draw" && need("_img", 6)) ||
                (name == "_img_op" && need("_img", 3))) {
         result = pictureCall(name, a);
+    } else if (name == "_setattr" && a.size() == 3) {      // يضيف حقلا إلى كائن
+        if (a[0].type != Value::OBJECT || !a[0].keys) throw runtime_error("_setattr needs an object");
+        size_t k = 0;
+        for (; k < a[0].keys->size(); k++)
+            if ((*a[0].keys)[k].text == a[1].show()) break;
+        if (k == a[0].keys->size()) { a[0].keys->push_back(Value(a[1].show())); a[0].items->push_back(a[2]); }
+        else (*a[0].items)[k] = a[2];
+        result = Value();
+    } else if ((name == "_struct_pack" && need("_struct", 2)) ||
+               (name == "_struct_unpack" && need("_struct", 2)) ||
+               (name == "_struct_size" && need("_struct", 1)) ||
+               (name == "_bytes_read" && need("_struct", 1)) ||
+               (name == "_bytes_write" && need("_struct", 2)) ||
+               (name == "_pickle_dumps" && need("_pickle", 1)) ||
+               (name == "_pickle_loads" && need("_pickle", 1)) ||
+               (name == "_decimal" && need("_decimal_", 4)) ||
+               (name == "_xml_parse" && need("_xml", 1)) ||
+               (name == "_proc_run" && need("_proc", 5))) {
+        result = formatsCall(name, a);
+    } else if ((name == "_pg_surface" && need("_pg", 4)) ||
+               (name == "_pg_load" && need("_pg", 1)) ||
+               (name == "_pg_size" && need("_pg", 1)) ||
+               (name == "_pg_free" && need("_pg", 1)) ||
+               (name == "_pg_save" && need("_pg", 2)) ||
+               (name == "_pg_fill" && need("_pg", 3)) ||
+               (name == "_pg_draw" && need("_pg", 5)) ||
+               (name == "_pg_blit" && need("_pg", 7)) ||
+               (name == "_pg_get" && need("_pg", 3)) ||
+               (name == "_pg_change" && need("_pg", 4)) ||
+               (name == "_pg_text" && need("_pg", 3)) ||
+               (name == "_pg_window" && need("_pg", 3)) ||
+               (name == "_pg_title" && need("_pg", 1)) ||
+               (name == "_pg_flip" && need("_pg", 1)) ||
+               (name == "_pg_events" && need("_pg", 0)) ||
+               (name == "_pg_post" && need("_pg", 5)) ||
+               (name == "_pg_pressed" && need("_pg", 0)) ||
+               (name == "_pg_mouse" && need("_pg", 0)) ||
+               (name == "_pg_ticks" && need("_pg", 0)) ||
+               (name == "_pg_delay" && need("_pg", 1)) ||
+               (name == "_pg_sound" && need("_pg", 2)) ||
+               (name == "_pg_quit" && need("_pg", 0))) {
+        result = gameCall(name, a);
     } else if (name == "_ffi_call" && a.size() == 2) {
         result = cmoduleCall(a);
     } else if (name == "http_get" && need("requests", 1)) {

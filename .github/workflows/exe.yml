@@ -87,6 +87,63 @@ jobs:
           foreach ($line in 'sql (1, 1)', 'zip True', 'img (255, 0, 0)') {
             if ($out -notcontains $line) { Write-Error "missing: $line"; exit 1 }
           }
+      - name: Test data formats, system libraries and pygame window
+        shell: pwsh
+        run: |
+          @'
+          import struct
+          import pickle
+          import subprocess
+          import pygame
+          from decimal import Decimal
+          from xml.etree import ElementTree
+          ptprint("struct", struct.unpack("<IH", struct.pack("<IH", 1000, 7)))
+          pickle.dump({"a": [1, (2, None)]}, "ci.pkl")
+          ptprint("pickle", pickle.load("ci.pkl"))
+          ptprint("decimal", Decimal("0.1").add("0.2"))
+          ptprint("xml", ElementTree.fromstring("<a><b>ok</b></a>").findtext("b"))
+          let r = subprocess.run(["cmd", "/c", "echo", "hello"], capture_output=True)
+          ptprint("run", r.returncode, r.stdout.strip())
+          ptprint("shell", subprocess.getoutput("echo from-shell"))
+          ptprint("code", subprocess.run(["cmd", "/c", "exit", "3"]).returncode)
+          pygame.init()
+          pygame.display.set_caption("اختبار")
+          let screen = pygame.display.set_mode((200, 120))
+          screen.fill((0, 0, 0))
+          let text = pygame.font.SysFont("arial", 30).render("مرحبا Hi", True, (255, 255, 255))
+          screen.blit(text, (5, 5))
+          let lit = 0
+          for x in range(text.get_width()):
+              for y in range(text.get_height()):
+                  if (text.get_at((x, y))[3] > 128):
+                      lit += 1
+          ptprint("text", lit > 20)
+          pygame.display.flip()
+          pygame.event.post(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_a))
+          pygame.event.post(pygame.event.Event(pygame.MOUSEBUTTONDOWN, pos=(20, 30), button=1))
+          pygame.event.post(pygame.event.Event(pygame.QUIT))
+          let clock = pygame.time.Clock()
+          let running = True
+          let frames = 0
+          while (running and frames < 100):
+              frames += 1
+              for event in pygame.event.get():
+                  if (event.type == pygame.KEYDOWN):
+                      ptprint("key", event.key, event.unicode)
+                  elif (event.type == pygame.MOUSEBUTTONDOWN):
+                      ptprint("mouse", event.pos, event.button)
+                  elif (event.type == pygame.QUIT):
+                      running = False
+              pygame.display.flip()
+              clock.tick(60)
+          ptprint("quit", not running)
+          pygame.quit()
+          '@ | Set-Content -Encoding utf8 ci_new.ptn
+          $out = .\pristern.exe ci_new.ptn
+          $out
+          foreach ($line in 'struct (1000, 7)', "pickle {'a': [1, (2, None)]}", 'decimal 0.3', 'xml ok', 'run 0 hello', 'shell from-shell', 'code 3', 'text True', 'key 97 a', 'mouse (20, 30) 1', 'quit True') {
+            if ($out -notcontains $line) { Write-Error "missing: $line"; exit 1 }
+          }
       - name: Test C and C++ import
         shell: pwsh
         run: |

@@ -317,7 +317,7 @@ ptprint(total)
 - المتصفح وVS Code يوقفان البرنامج بعد 200000 خطوة.
 
 ## الصدق والمقارنة والتنسيق (مثل Python)
-- القيمة الفارغة خطأ: `0` و`""` و`[]` و`{}` و`none`. و`and`/`or` تعيدان القيمة نفسها: `name or "guest"`.
+- القيمة الفارغة خطأ: `0` و`""` و`[]` و`{}` و`None`. و`and`/`or` تعيدان القيمة نفسها: `name or "guest"`.
 - `==` و`!=` بين نوعين مختلفين تعطيان `False`/`True`. و`<` `>` تقارن القوائم والصفوف عنصرًا عنصرًا.
 - داخل النص: `\n \t \r \\ \" \'`. والأعداد بصيغة `1e3`.
 - `bool()` و`max`/`min` للنصوص والقوائم، و`ptprint` تعمل داخل `lambda`.
@@ -651,24 +651,51 @@ im.save("a.png")
 
 PNG و JPG و BMP، بألوان RGB وتدرج L فقط. لا شفافية ولا كتابة نص على الصورة. تعمل على الكمبيوتر فقط.
 
-## pygame (مبسطة وليست الأصلية)
-
-لا توجد حلقة `while running`. أعطِ `pygame.run` دالة ترسم إطارًا واحدًا:
+## pygame (نافذة حقيقية، في pristern.exe على ويندوز)
 
 ```
 import pygame
-let screen = pygame.display.set_mode((400, 300))
-let box = pygame.Rect(10, 10, 30, 30)
-def draw():
+pygame.init()
+let screen = pygame.display.set_mode((640, 480))
+let clock = pygame.time.Clock()
+let x = 300
+let running = True
+while (running):
+    for event in pygame.event.get():
+        if (event.type == pygame.QUIT):
+            running = False
+    let keys = pygame.key.get_pressed()
+    if (keys[pygame.K_RIGHT]):
+        x += 5
     screen.fill((0, 0, 0))
-    pygame.draw.rect(screen, (255, 0, 0), box)
-def right():
-    box.move_ip(5, 0)
-pygame.on_key(K_RIGHT, right)
-pygame.run(draw, 30)
+    pygame.draw.circle(screen, (255, 0, 0), (x, 240), 20)
+    pygame.display.flip()
+    clock.tick(60)
+pygame.quit()
 ```
 
-المفاتيح: الأسهم والمسافة. لا صور ولا صوت.
+المتوفر: `display` و`event` (لوحة المفاتيح والفأرة والإغلاق) و`key` و`mouse` و`draw` و`Rect` و`Surface` و`image.load/save` (PNG مع الشفافية، JPG، BMP) و`transform` و`font.render` (يدعم العربية، بخط ويندوز) و`time.Clock` وصوت `.wav` واحد في كل مرة.
+
+غير المتوفر: `Sprite` و`Group`، وعصا التحكم، و`rect.left/right/top/bottom/center`. لا تعمل في المتصفح ولا في أندرويد. الواجهة القديمة (`pygame.run` و`on_key`) أزيلت.
+
+## صيغ البيانات: struct و pickle و decimal و xml
+
+- لا يوجد نوع bytes: البايتات قائمة أعداد من 0 إلى 255.
+- `struct.pack` و`unpack` و`calcsize` مثل Python (حتى 12 قيمة، وللأكثر `pack_list`).
+- `pickle.dumps/loads`، و`dump(value, "file")` و`load("file")` تأخذ اسم الملف. الملفات متوافقة مع Python، والقراءة لا تنفذ أي كود.
+- `from decimal import Decimal` ثم `add sub mul div quantize compare` (لا توجد عمليات `+` على الأعداد العشرية).
+- `from xml.etree import ElementTree`: `fromstring parse tostring find findall findtext iter SubElement`.
+
+## النظام: subprocess و logging و argparse
+
+- `subprocess.run(["git", "--version"], capture_output=True)` و`check_output` و`call` و`getoutput`. بلا `Popen` ولا `timeout`.
+- `logging.basicConfig(level=logging.DEBUG, format=..., filename=...)` و`logging.info(...)` و`getLogger`. الرسائل تُطبع على الشاشة.
+- `argparse.ArgumentParser` و`add_argument` و`parse_args`. التشغيل: `pristern app.ptn 5 -v`. بلا أوامر فرعية.
+- لا توجد `threading`: المفسر ينفذ خيطًا واحدًا.
+
+## القيمة None
+
+`None` و`x is None` و`x is not None` تعمل مثل Python.
 
 ## إضافات على المكتبات الحالية
 

@@ -203,6 +203,11 @@ struct Parser {
         if (accept("not")) return make("not", "", {negation()});
         E left = sum();
         if (accept("in")) return make("in", "", {left, sum()});
+        if (accept("is")) {                          // is None و is not None فقط
+            bool negated = accept("not");
+            if (!accept("None")) throw runtime_error("use == to compare; 'is' works only with None");
+            return make("compare", negated ? "!=" : "==", {left, constant(Value())});
+        }
         if (peek() == "not" && pos + 1 < t.size() && t[pos + 1] == "in") {
             pos += 2;
             return make("not", "", {make("in", "", {left, sum()})});
@@ -412,6 +417,7 @@ struct Parser {
             return make("super", method, arguments());
         }
         if (s == "True" || s == "False") return constant(Value::Bool(s == "True"));
+        if (s == "None") return constant(Value());
         if (s.size() > 1 && s[0] == 'f' && (s[1] == '"' || s[1] == '\''))
             {
             size_t q = s.size() >= 7 && s[2] == s[1] && s[3] == s[1] ? 3 : 1;

@@ -523,7 +523,7 @@ string wrapper(const Module& module, const string& source, bool cpp, const strin
 // أسماء Pristern المحجوزة لا تصلح للمعاملات
 string safeParam(const string& n) {
     static const set<string> reserved = {"let", "def", "class", "if", "elif", "else", "for", "while", "in", "and", "or",
-        "not", "True", "False", "return", "break", "continue", "import", "from", "try", "except", "raise",
+        "not", "True", "False", "None", "return", "break", "continue", "import", "from", "try", "except", "raise",
         "finally", "lambda", "pass", "with", "as", "is", "global", "self", "len", "ptprint", "str", "int", "float"};
     return reserved.count(n) || n.rfind("_ffi", 0) == 0 ? "p_" + n : n;
 }

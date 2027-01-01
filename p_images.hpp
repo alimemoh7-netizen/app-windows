@@ -1,6 +1,6 @@
 // جزء من مفسر Pristern، يُضمّن من pristern.cpp
 // ---------- صور PNG و JPG و BMP لمكتبة opencv ----------
-struct Image { int w, h; vector<unsigned char> p; };   // RGB بترتيب BGR
+struct Image { int w, h; vector<unsigned char> p; vector<unsigned char> a; };   // RGB بترتيب BGR، و a للشفافية إن وجدت
 
 unsigned readNumber(const string& s, size_t at, int bytes) {
     unsigned n = 0;
@@ -183,6 +183,10 @@ Image loadPng(const string& s) {
                          v[1] == (int)bigNumber(alpha, 2, 2) && v[2] == (int)bigNumber(alpha, 4, 2))) a = 0;
                 }
                 unsigned char* out = &image.p[((size_t)(sy + y * my) * w + sx + x * mx) * 3];
+                if (a < 255) {                      // نحتفظ بالشفافية لمكتبة pygame
+                    if (image.a.empty()) image.a.assign((size_t)(w * h), 255);
+                    image.a[(size_t)(sy + y * my) * w + sx + x * mx] = (unsigned char)a;
+                }
                 // الشفافية تُدمج مع خلفية بيضاء
                 out[0] = (unsigned char)((b * a + 255 * (255 - a)) / 255);
                 out[1] = (unsigned char)((g * a + 255 * (255 - a)) / 255);
@@ -239,15 +243,17 @@ string deflateRaw(const string& raw) {
     return z;
 }
 
-string pngFile(const Image& image) {
+string pngFile(const Image& image, bool keepAlpha = false) {
     string raw, out = "\x89PNG\r\n\x1a\n";
-    size_t row = (size_t)image.w * 3;
+    size_t row = (size_t)image.w * 3, step = keepAlpha && !image.a.empty() ? 4 : 3;
     for (int y = 0; y < image.h; y++) {
         raw += (char)1;                              // مرشح الفرق عن البكسل السابق
         const unsigned char* p = &image.p[(size_t)y * row];
-        for (size_t k = 0; k < row; k++) {
-            size_t c = k - k % 3 + 2 - k % 3;        // من BGR إلى RGB
-            raw += (char)(p[c] - (k >= 3 ? p[c - 3] : 0));
+        unsigned char before[4] = {0, 0, 0, 0};
+        for (int x = 0; x < image.w; x++) {
+            unsigned char now[4] = {p[x * 3 + 2], p[x * 3 + 1], p[x * 3],
+                                    step == 4 ? image.a[(size_t)y * image.w + x] : (unsigned char)255};
+            for (size_t k = 0; k < step; k++) { raw += (char)(now[k] - before[k]); before[k] = now[k]; }
         }
     }
     string z = "\x78\x01" + deflateRaw(raw);
@@ -261,7 +267,7 @@ string pngFile(const Image& image) {
         for (unsigned char c : all) { crc ^= c; for (int k = 0; k < 8; k++) crc = (crc >> 1) ^ (0xEDB88320u & (0u - (crc & 1))); }
         out += big((unsigned)body.size()) + all + big(~crc);
     };
-    chunk("IHDR", big(image.w) + big(image.h) + string("\x08\x02\x00\x00\x00", 5));
+    chunk("IHDR", big(image.w) + big(image.h) + string(step == 4 ? "\x08\x06\x00\x00\x00" : "\x08\x02\x00\x00\x00", 5));
     chunk("IDAT", z);
     chunk("IEND", "");
     return out;

@@ -77,7 +77,7 @@ int buildProgram(int argc, char* argv[]) {
     vector<pair<string, filesystem::path>> natives;    // مكتبات C/C++ تنسخ بجانب البرنامج
     set<string> seen;
     bool windows = false, plots = false, shows = false;
-    static const set<string> windowed = {"tkinter", "tekinter", "game", "pygame", "turtle", "pyqt", "kivy", "kive", "android", "plot"};
+    static const set<string> windowed = {"tkinter", "tekinter", "game", "turtle", "pyqt", "kivy", "kive", "android", "plot"};
     for (size_t n = 0; n < parts.size(); n++) {             // تضاف الوحدات أثناء المرور
         const string text = parts[n].second;
         if (text.find("show(") != string::npos) shows = true;

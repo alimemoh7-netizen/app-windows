@@ -72,6 +72,9 @@ struct Value {
     string show(int depth = 0) const {
         if (py) return pyShow(*this, depth > 0);
         if (type == OBJECT && !text.empty() && text[0] == '@') return "<" + text.substr(1) + ">";
+        if (type == OBJECT && keys)          // حقل __shown__ يحدد شكل الطباعة
+            for (size_t k = 0; k < keys->size(); k++)
+                if ((*keys)[k].text == "__shown__") return (*items)[k].show(depth + 1);
         if (type == OBJECT) return "<" + text + " object>";   // text = اسم الصنف
         if (type == DICT) {
             if (depth > 20) return "{...}";
@@ -108,7 +111,7 @@ struct Value {
             if (s.find_first_of(".e") == string::npos) s += ".0";
             return s;
         }
-        return type == TEXT ? text : "none";
+        return type == TEXT ? text : "None";
     }
 };
 
@@ -382,7 +385,7 @@ string unquote(const string& s) {
 bool isName(const string& s) {
     static const set<string> reserved = {"let", "if", "else", "while", "for",
                                          "def", "return", "ptprint", "elif", "break", "continue",
-                                         "and", "or", "not", "True", "False", "in", "import", "class", "try", "except", "as", "super",
+                                         "and", "or", "not", "True", "False", "None", "in", "import", "class", "try", "except", "as", "super",
                                          "raise", "finally", "global", "lambda", "with"};
     return !s.empty() && (isalpha((unsigned char)s[0]) || s[0] == '_') && !reserved.count(s);
 }

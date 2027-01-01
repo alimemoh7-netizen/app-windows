@@ -49,6 +49,8 @@ struct UserError : runtime_error { using runtime_error::runtime_error; };
 #include "p_sqlite.hpp"
 #include "p_files.hpp"
 #include "p_pil.hpp"
+#include "p_formats.hpp"
+#include "p_pygame.hpp"
 #include "p_system.hpp"
 #include "p_pydecl.hpp"
 #include "p_exec.hpp"
