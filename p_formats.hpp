@@ -622,6 +622,10 @@ Value runProgram(const Value& command, bool shell, bool capture, const string& i
         vector<wstring> quoted;
         for (const string& a : args) {
             wstring w = fs::u8path(a).wstring(), q = L"\"";
+            if (!w.empty() && w.find_first_of(L" \t\"") == wstring::npos) {   // مثل Python: نقتبس عند الحاجة فقط
+                quoted.push_back(w);
+                continue;
+            }
             size_t slashes = 0;
             for (wchar_t c : w) {
                 if (c == L'\\') { slashes++; continue; }
