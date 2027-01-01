@@ -341,3 +341,98 @@ Value ppmCall(const string& name, const vector<Value>& a) {
     }
     throw runtime_error("unknown function " + name);
 }
+
+// ---------- أمر ppm في الطرفية: pristern ppm ... أو ppm ... ----------
+int ppmCommand(int argc, char* argv[]) {          // argv[1] = "ppm"
+    bool ar = arabic();
+    auto say = [ar](const string& arabicText, const string& english) { cout << (ar ? arabicText : english) << endl; };
+    auto usage = [&]() {
+        say("ppm: مدير مكتبات Pristern", "ppm: the Pristern package manager");
+        cout << "  ppm install NAME...            " << (ar ? "تثبيت" : "install libraries") << "\n"
+             << "  ppm install -r requirements.txt\n"
+             << "  ppm uninstall NAME...          " << (ar ? "حذف المنزلة" : "remove downloaded libraries") << "\n"
+             << "  ppm update [NAME...]           " << (ar ? "تحديث" : "update (all if no name)") << "\n"
+             << "  ppm list                       " << (ar ? "الموجودة على الجهاز" : "libraries on this computer") << "\n"
+             << "  ppm show NAME                  " << (ar ? "معلومات مكتبة" : "about one library") << "\n"
+             << "  ppm search [WORD]              " << (ar ? "البحث في المستودع" : "search the online repository") << "\n"
+             << "  ppm freeze                     " << (ar ? "أسماء المنزلة" : "names of downloaded libraries") << "\n"
+             << "  ppm python install NAME        " << (ar ? "مكتبة Python" : "a Python package (pip)") << endl;
+    };
+    string command = argc > 2 ? argv[2] : "help";
+    vector<string> rest(argv + min(argc, 3), argv + argc);
+    auto run = [&](const string& what, const vector<string>& names) {
+        vector<string> words = {"pristern", what};
+        words.insert(words.end(), names.begin(), names.end());
+        vector<char*> list;
+        for (string& w : words) list.push_back((char*)w.c_str());
+        int count = (int)list.size();
+        list.push_back(nullptr);
+        return packageCommand(count, list.data());
+    };
+    try {
+        if (command == "help" || command == "--help" || command == "-h") { usage(); return 0; }
+        if (command == "--version" || command == "-V") { cout << "ppm (Pristern 2.5)" << endl; return 0; }
+        if (command == "install" && !rest.empty() && rest[0] == "-r") {
+            if (rest.size() != 2) { usage(); return 1; }
+            ifstream file(rest[1]);
+            if (!file) { say("خطأ: تعذر فتح " + rest[1], "Error: cannot open " + rest[1]); return 1; }
+            vector<string> names;
+            string line;
+            while (getline(file, line)) {
+                if (line.compare(0, 3, "\xEF\xBB\xBF") == 0) line.erase(0, 3);
+                size_t a = line.find_first_not_of(" \t\r"), b = line.find_last_not_of(" \t\r");
+                if (a != string::npos && line[a] != '#') names.push_back(line.substr(a, b - a + 1));
+            }
+            return names.empty() ? 0 : run("install", names);
+        }
+        if (command == "install") return run("install", rest);
+        if (command == "uninstall" || command == "remove") return run("remove", rest);
+        if (command == "update" || command == "upgrade") return run("update", rest);
+        if (command == "list") return run("list", {});
+        if (command == "python" || command == "pip") {
+            vector<string> words = {"pristern", "pip"};
+            words.insert(words.end(), rest.begin(), rest.end());
+            vector<char*> list;
+            for (string& w : words) list.push_back((char*)w.c_str());
+            int count = (int)list.size();
+            list.push_back(nullptr);
+            return pipCommand(count, list.data());
+        }
+        if (command == "freeze" || command == "show") {
+            if (command == "show" && rest.size() != 1) { usage(); return 1; }
+            Value all = ppmCall("_ppm_list", {});
+            for (const Value& row : *all.items) {
+                string name = (*row.items)[0].show(), where = (*row.items)[1].show(), path = (*row.items)[2].show();
+                if (command == "freeze") { if (where == "downloaded") cout << name << endl; continue; }
+                if (name != rest[0]) continue;
+                ifstream file(filesystem::u8path(path));
+                string first;
+                getline(file, first);
+                if (!first.empty() && first.back() == '\r') first.pop_back();
+                cout << "Name: " << name << "\nWhere: " << where << "\nPath: " << path << "\n";
+                if (!first.empty() && first[0] == '#') cout << "About: " << first.substr(first.find_first_not_of("# ")) << "\n";
+                return 0;
+            }
+            if (command == "freeze") return 0;
+            say("المكتبة غير موجودة على الجهاز: " + rest[0], "Not installed: " + rest[0]);
+            return 1;
+        }
+        if (command == "search") {
+            string word = rest.empty() ? "" : rest[0];
+            auto lower = [](string s) { for (char& c : s) c = (char)tolower((unsigned char)c); return s; };
+            istringstream lines(ppmCall("_ppm_index", {}).show());
+            string line;
+            int found = 0;
+            while (getline(lines, line))
+                if (line.find('|') != string::npos && lower(line).find(lower(word)) != string::npos) { cout << line << endl; found++; }
+            if (!found) say("لا توجد نتائج", "Nothing found");
+            return 0;
+        }
+    } catch (const exception& e) {
+        say(string("خطأ: ") + e.what(), string("Error: ") + e.what());
+        return 1;
+    }
+    say("أمر غير معروف: " + command, "Unknown command: " + command);
+    usage();
+    return 1;
+}

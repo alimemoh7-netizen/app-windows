@@ -262,6 +262,18 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit 1 }
           if (-not (Test-Path "$app\PristernIDLE.exe")) { Write-Error "IDLE is missing"; exit 1 }
           if (([Environment]::GetEnvironmentVariable('Path','User') -split ';') -notcontains $app) { Write-Error "PATH was not updated"; exit 1 }
+          # ppm من cmd و PowerShell كأنهما نافذتان جديدتان
+          $env:Path = "$app;$env:Path"
+          cmd /c "ppm install uuid && ppm show uuid && ppm freeze"
+          if ($LASTEXITCODE -ne 0) { Write-Error "ppm failed in cmd"; exit 1 }
+          $out = ppm list
+          if (-not ($out -match '^uuid')) { Write-Error "ppm list: $out"; exit 1 }
+          if (-not ((ppm search zip) -match '^zipfile')) { Write-Error "ppm search failed"; exit 1 }
+          ppm uninstall uuid
+          if ($LASTEXITCODE -ne 0) { Write-Error "ppm uninstall failed"; exit 1 }
+          cmd /c "ppm nonsense"
+          if ($LASTEXITCODE -ne 1) { Write-Error "ppm should fail on a wrong command"; exit 1 }
+          $global:LASTEXITCODE = 0
           $u = Start-Process "$app\unins000.exe" -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES' -Wait -PassThru
           if ($u.ExitCode -ne 0) { Write-Error "uninstall failed"; exit 1 }
       - name: Download the portable C and C++ compiler

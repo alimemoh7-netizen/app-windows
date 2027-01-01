@@ -33,12 +33,13 @@ Name: "arabic"; MessagesFile: "compiler:Languages\Arabic.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"
-Name: "addpath"; Description: "Add pristern to PATH (run it from any terminal)"
+Name: "addpath"; Description: "Add pristern and ppm to PATH (run them from any terminal)"
 Name: "associate"; Description: "Open .ptn files with PristernIDLE"
 
 [Files]
 Source: "pristern.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "PristernIDLE.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "ppm.cmd"; DestDir: "{app}"; Flags: ignoreversion
 Source: "PristernApp.exe"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
 Source: "libs\*.ptn"; DestDir: "{app}\libs"; Flags: ignoreversion
 #ifdef WithCompiler

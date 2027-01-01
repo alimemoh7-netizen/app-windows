@@ -60,6 +60,22 @@ pristern remove pandas        # حذف النسخة المنزلة
 
 المتصفح وAndroid يبقيان بمكتباتهما المدمجة، ولا يعمل فيهما `install`. أما VS Code فيستعمل مكتبات اللغة المثبتة.
 
+### ppm من الطرفية (cmd أو PowerShell)
+
+```
+ppm install uuid
+ppm install -r requirements.txt
+ppm list
+ppm show uuid
+ppm search zip
+ppm update
+ppm uninstall uuid
+ppm freeze > requirements.txt
+ppm python install numpy
+```
+
+يثبّت المثبّت الأمر `ppm` ويضيفه إلى PATH (خيار مفعّل في التثبيت). افتح نافذة طرفية جديدة بعد التثبيت. ويعمل أيضًا بالشكل `pristern ppm ...`.
+
 ### ppm: التثبيت من داخل البرنامج
 
 ```

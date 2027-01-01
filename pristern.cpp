@@ -94,6 +94,7 @@ int main(int argc, char* argv[]) {
         if (command == "install" || command == "list" || command == "update" || command == "remove")
             return packageCommand(argc, argv);
         if (command == "pip") return pipCommand(argc, argv);
+        if (command == "ppm") return ppmCommand(argc, argv);
     }
     if (argc > 1 && string(argv[1]) == "--version") {
         cout << "Pristern 2.5" << endl;
