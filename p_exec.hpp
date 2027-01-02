@@ -357,11 +357,46 @@ Value builtinNamed(const string& name, const vector<Value>& args, const Named& n
 }
 
 // يستدعي دالة محفوظة في متغير
+Value apply(const Value& f, const vector<Value>& args, const Named& named);
+void sortList(const Value& a, const Named& named) {
+    Value key, reverse = Value::Bool(false);
+    for (const auto& n : named) {
+        if (n.first == "key") key = n.second;
+        else if (n.first == "reverse") reverse = n.second;
+        else throw runtime_error("sort has no parameter " + n.first);
+    }
+    vector<pair<Value, Value>> items;          // مفتاح الترتيب ثم العنصر
+    for (const Value& v : vector<Value>(*a.items))
+        items.push_back({key.type == Value::NONE ? v : apply(key, {v}), v});
+    auto less = [](const Value& x, const Value& y) { return ordered(x, y, "<"); };
+    bool down = reverse.truth();
+    stable_sort(items.begin(), items.end(), [&](const pair<Value, Value>& x, const pair<Value, Value>& y) {
+        return down ? less(y.first, x.first) : less(x.first, y.first);
+    });
+    a.items->clear();
+    for (auto& item : items) a.items->push_back(item.second);
+}
+Value construct(const string& name, vector<Value> args, const Named& named);
+Value apply(const Value& f, const vector<Value>& args, const Named& named);
+// sorted(x, key=, reverse=) و list(x)
+Value sortedOrList(const string& name, const vector<Value>& args, const Named& named) {
+    if (name == "list") {
+        noNames(named, name);
+        if (args.size() > 1) throw runtime_error("wrong number of arguments for list");
+        return Value::List(args.empty() ? vector<Value>() : itemsOf(args[0]));
+    }
+    if (args.size() != 1) throw runtime_error("wrong number of arguments for sorted");
+    Value out = Value::List(itemsOf(args[0]));
+    sortList(out, named);
+    return out;
+}
 Value apply(const Value& f, const vector<Value>& args, const Named& named) {
     if (f.py) return pyCall(f, args, named);
     if (!isFunction(f)) throw runtime_error("this value is not a function");
     string name = f.text.substr(4);
     if (f.fn) return invoke(f.fn, args, name, named);
+    if (classes.count(name)) return construct(name, args, named);   // الصنف قيمة
+    if (name == "sorted" || name == "list") return sortedOrList(name, args, named);
     if (name != "ptprint" && name != "min" && name != "max") noNames(named, name);
     pair<size_t, size_t> count = builtins.at(name);
     if (args.size() < count.first || args.size() > count.second)
@@ -446,6 +481,19 @@ Value sequences(const string& name, const vector<Value>& a) {
     return Value::List(out);
 }
 
+Value construct(const string& name, vector<Value> args, const Named& named) {
+    Value object = Value::Dict();                // الحقول في keys و items
+    object.type = Value::OBJECT;
+    object.text = name;
+    S init = findMethod(name, "init");
+    if (init) {
+        args.insert(args.begin(), object);
+        invoke(init, args, name, named);
+    } else if (!args.empty() || !named.empty()) {
+        throw runtime_error("wrong number of arguments for " + name);
+    }
+    return object;
+}
 Value call(const E& e) {
     Named named;
     Value* variable = findVariable(e->text);
@@ -460,21 +508,12 @@ Value call(const E& e) {
         return apply(f, args, named);
     }
     if (classes.count(e->text)) {                // إنشاء كائن
-        Value object = Value::Dict();            // الحقول في keys و items
-        object.type = Value::OBJECT;
-        object.text = e->text;
         vector<Value> args = evaluateArgs(e->kids, named);
-        S init = findMethod(e->text, "init");
-        if (init) {
-            args.insert(args.begin(), object);
-            invoke(init, args, e->text, named);
-        } else if (!args.empty() || !named.empty()) {
-            throw runtime_error("wrong number of arguments for " + e->text);
-        }
-        return object;
+        return construct(e->text, args, named);
     }
     if (!functions.count(e->text)) {
         vector<Value> args = evaluateArgs(e->kids, named);
+        if (e->text == "sorted" || e->text == "list") return sortedOrList(e->text, args, named);
         if (e->text == "range") {
             noNames(named, "range");
             long long from, to, step;
@@ -554,7 +593,12 @@ Value evaluate(const E& e) {
         if (e->text == "pi") return Value::Real(3.141592653589793);
         if (e->text == "e") return Value::Real(2.718281828459045);
         if (functions.count(e->text)) return functionValue(e->text, functions[e->text]);   // الدالة قيمة
-        if (builtins.count(e->text)) return functionValue(e->text, S());
+        if (builtins.count(e->text) || e->text == "sorted" || e->text == "list") return functionValue(e->text, S());
+        if (classes.count(e->text)) {                // الصنف قيمة
+            Value type = functionValue(e->text, S());
+            type.number = 1;
+            return type;
+        }
         throw runtime_error("undefined or unexpected: " + e->text);
     }
     if (k == "list") return Value::List(evaluateAll(e->kids));
@@ -644,6 +688,12 @@ Value evaluate(const E& e) {
     if (k == "not") return Value::Bool(!a.truth());
     if (k == "negate" && a.type == Value::OBJECT && !a.text.empty() && a.text[0] != '@')
         if (S m = findMethod(a.text, "__neg__")) return invoke(m, {a}, "__neg__");
+    if (k == "invert") {
+        if (a.type == Value::OBJECT && !a.text.empty() && a.text[0] != '@')
+            if (S m = findMethod(a.text, "__invert__")) return invoke(m, {a}, "__invert__");
+        if (!a.isWhole()) throw runtime_error("~ needs a whole number");
+        return Value(~a.number);
+    }
     if (k == "negate") return a.type == Value::REAL ? Value::Real(-a.real) : calculate("-", Value(0LL), a);
     if (k == "or") return a.truth() ? a : evaluate(e->kids[1]);      // تعيد القيمة نفسها مثل Python
     if (k == "and") return a.truth() ? evaluate(e->kids[1]) : a;
@@ -670,22 +720,7 @@ Value evaluate(const E& e) {
             return invoke(m, args, method, named);
         }
         if (a.type == Value::LIST && method == "sort" && args.empty() && !a.frozen) {
-            Value key, reverse = Value::Bool(false);
-            for (const auto& n : named) {
-                if (n.first == "key") key = n.second;
-                else if (n.first == "reverse") reverse = n.second;
-                else throw runtime_error("sort has no parameter " + n.first);
-            }
-            vector<pair<Value, Value>> items;          // مفتاح الترتيب ثم العنصر
-            for (const Value& v : vector<Value>(*a.items))
-                items.push_back({key.type == Value::NONE ? v : apply(key, {v}), v});
-            auto less = [](const Value& x, const Value& y) { return ordered(x, y, "<"); };
-            bool down = reverse.truth();
-            stable_sort(items.begin(), items.end(), [&](const pair<Value, Value>& x, const pair<Value, Value>& y) {
-                return down ? less(y.first, x.first) : less(x.first, y.first);
-            });
-            a.items->clear();
-            for (auto& item : items) a.items->push_back(item.second);
+            sortList(a, named);
             return Value();
         }
         noNames(named, method);
@@ -1066,6 +1101,8 @@ Signal execute(const S& s) {
         pyImport(s->name, names, aliases);
     } else if (k == "import") {
         importModule(s->name);
+        for (const E& one : s->args)                 // from a import b as c
+            scopes.front()[one->names[0]] = evaluate(make("name", one->text));
         if (!s->names.empty()) {                     // import x as y
             try { Value v = evaluate(s->value); scopes.front()[s->names[0]] = v; }
             catch (const runtime_error&) { throw runtime_error(s->name + " لا تدعم import ... as"); }

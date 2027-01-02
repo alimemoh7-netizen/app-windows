@@ -541,13 +541,31 @@ plt.savefig("ages.svg")
 ```
 - الدوال القديمة (`np_sum` و `pd_DataFrame` و `plot`) تبقى تعمل.
 - `df["col"]` و `df[["a", "b"]]` و `df[شرط]` و `df["col"] = ...` و `+ - * / > < == !=` على الأعمدة، و `len(df)` و `ptprint(df)`.
-- لا يوجد `&` و `|` في اللغة: اكتب `a.both(b)` و `a.either(b)`.
+- للجمع بين شرطين: `df[(df["age"] > 30) & (df["age"] < 50)]`، ومعه `|` و `~`.
 - `df.groupby(...)["col"].sum()` تعيد جدولًا فيه عمود المفتاح، وليس Series.
 - مصفوفات np قوائم عادية، فاكتب `np.add(a, 10)` وليس `a + 10`.
 
+## عمليات البت و sorted و *args والأصناف كقيم
+```
+ptprint(5 & 3, 5 | 3, 5 ^ 3, ~5, 1 << 4, 32 >> 2)
+ptprint(sorted(["bb", "a"], key=len, reverse=True), list("abc"))
+
+def total(first, *rest, **options):
+    return first + sum(rest)
+ptprint(total(*[1, 2, 3]))
+
+class Circle:
+    def init(self, r):
+        self.r = r
+let shapes = {"circle": Circle}
+ptprint(shapes["circle"](5).r)
+```
+- `*args` تصل صفًّا (tuple)، و `**kwargs` قاموسًا، ويأتيان في آخر المعاملات.
+- إذا عرّفت دالة باسم `sorted` أو `list` فدالتك هي التي تُستعمل.
+
 ## العمليات على الكائنات و import ... as
 أي صنف يستطيع تعريف `__add__` و `__sub__` و `__mul__` و `__truediv__` و `__eq__` و `__lt__` و `__gt__` وأمثالها، و `__neg__` و `__getitem__` و `__setitem__` و `__len__` و `__str__`.
-يمكن كتابة `import numpy as np` و `import a.b as x` (أما `from a import b as c` فغير مدعومة).
+يمكن كتابة `import numpy as np` و `import a.b as x` و `from a import b as c`.
 
 ## إضافات المكتبات
 

@@ -173,10 +173,17 @@ jobs:
           plt.plot(df["x"].tolist(), df["z"].tolist())
           plt.savefig("ci.svg")
           ptprint("svg", file_exists("ci.svg"))
+          def total(*rest):
+              return sum(rest)
+          class Box:
+              def init(self, v):
+                  self.v = v
+          let make = Box
+          ptprint("args", total(*[1, 2, 3]), make(7).v, 5 & 3, sorted([2, 1]))
           '@ | Set-Content -Encoding utf8 ci_np.ptn
           $out = .\pristern.exe ci_np.ptn
           $out
-          foreach ($line in 'sum 10', 'rows 2', 'svg True') {
+          foreach ($line in 'sum 10', 'rows 2', 'svg True', 'args 6 7 1 [1, 2]') {
             if ($out -notcontains $line) { Write-Error "missing: $line"; exit 1 }
           }
       - name: Test compression and network libraries

@@ -33,10 +33,10 @@ vector<string> tokenize(const string& s) {
             i = quoted(i + 1);
         } else if (isalpha(c) || c == '_') {
             while (i < s.size() && (isalnum((unsigned char)s[i]) || s[i] == '_')) i++;
-        } else if (string("+-*/%()<>=!:,[].{}").find(c) != string::npos) {
+        } else if (string("+-*/%()<>=!:,[].{}&|^~").find(c) != string::npos) {
             i++;
-            if ((c == '*' || c == '/') && i < s.size() && s[i] == (char)c) i++;   // ** و //
-            if (string("+-*/%<>=!").find(c) != string::npos && i < s.size() && s[i] == '=') i++;
+            if (string("*/<>").find(c) != string::npos && i < s.size() && s[i] == (char)c) i++;   // ** // << >>
+            if (string("+-*/%<>=!&|^").find(c) != string::npos && i < s.size() && s[i] == '=') i++;
         } else {
             throw runtime_error(string("unknown character ") + s[start]);
         }
@@ -102,7 +102,8 @@ Value* findVariable(const string& name) {
 
 bool isAssign(const string& op) {
     return op == "=" || op == "+=" || op == "-=" || op == "*=" || op == "/=" ||
-           op == "//=" || op == "%=" || op == "**=";
+           op == "//=" || op == "%=" || op == "**=" ||
+           op == "&=" || op == "|=" || op == "^=" || op == "<<=" || op == ">>=";
 }
 // هل في السطر فاصلة خارج الأقواس قبل علامة = (مثل a, b = ...)
 bool isUnpack(const vector<string>& t) {
@@ -160,10 +161,7 @@ struct Parser {
             e->fn = make_shared<Stmt>();
             e->fn->kind = "def";
             while (peek() != ":") {
-                e->fn->params.push_back(name("parameter"));
-                if (accept("=")) e->fn->defaults.push_back(expression());
-                else if (!e->fn->defaults.empty())
-                    throw runtime_error("a parameter without default cannot follow one with default");
+                parameter(*e->fn);
                 if (peek() != ":") expect(",");
             }
             expect(":");
@@ -201,8 +199,8 @@ struct Parser {
     }
     E negation() {
         if (accept("not")) return make("not", "", {negation()});
-        E left = sum();
-        if (accept("in")) return make("in", "", {left, sum()});
+        E left = bitOr();
+        if (accept("in")) return make("in", "", {left, bitOr()});
         if (accept("is")) {                          // is None و is not None فقط
             bool negated = accept("not");
             if (!accept("None")) throw runtime_error("use == to compare; 'is' works only with None");
@@ -210,13 +208,36 @@ struct Parser {
         }
         if (peek() == "not" && pos + 1 < t.size() && t[pos + 1] == "in") {
             pos += 2;
-            return make("not", "", {make("in", "", {left, sum()})});
+            return make("not", "", {make("in", "", {left, bitOr()})});
         }
         string op = peek();
         if (op != ">" && op != "<" && op != ">=" && op != "<=" && op != "==" && op != "!=")
             return left;
         pos++;
-        return make("compare", op, {left, sum()});
+        return make("compare", op, {left, bitOr()});
+    }
+    E bitOr() {                                      // أولويات Python: | ثم ^ ثم & ثم << >>
+        E left = bitXor();
+        while (accept("|")) left = make("binary", "|", {left, bitXor()});
+        return left;
+    }
+    E bitXor() {
+        E left = bitAnd();
+        while (accept("^")) left = make("binary", "^", {left, bitAnd()});
+        return left;
+    }
+    E bitAnd() {
+        E left = shift();
+        while (accept("&")) left = make("binary", "&", {left, shift()});
+        return left;
+    }
+    E shift() {
+        E left = sum();
+        while (peek() == "<<" || peek() == ">>") {
+            string op = next();
+            left = make("binary", op, {left, sum()});
+        }
+        return left;
     }
     E sum() {
         E left = term();
@@ -236,6 +257,7 @@ struct Parser {
     }
     E unary() {
         if (accept("-")) return make("negate", "", {unary()});
+        if (accept("~")) return make("invert", "", {unary()});
         E base = postfix();
         if (accept("**")) return make("binary", "**", {base, unary()});
         return base;
@@ -280,6 +302,17 @@ struct Parser {
         return items;
     }
     // قيم الاستدعاء، ومنها المسماة: f(1, b=2)
+    // معامل: name أو *name أو **name
+    void parameter(Stmt& f) {
+        string star = accept("**") ? "**" : accept("*") ? "*" : "";
+        string added = star + name("parameter");
+        if (!f.params.empty() && f.params.back()[0] == '*' && !(star == "**" && f.params.back()[1] != '*'))
+            throw runtime_error("*args and **kwargs must be the last parameters");
+        f.params.push_back(added);
+        if (!star.empty()) return;
+        if (accept("=")) f.defaults.push_back(expression());
+        else if (!f.defaults.empty()) throw runtime_error("a parameter without default cannot follow one with default");
+    }
     vector<E> arguments() {
         vector<E> items;
         bool named = false;
@@ -292,6 +325,12 @@ struct Parser {
                     if (other->kind == "named" && other->text == key) throw runtime_error("repeated argument " + key);
                 items.push_back(make("named", key, {expression()}));
                 named = true;
+            } else if (accept("**")) {                 // f(**options)
+                items.push_back(make("starstar", "", {expression()}));
+                named = true;
+            } else if (accept("*")) {                  // f(*values)
+                if (named) throw runtime_error("a value without a name cannot follow a named one");
+                items.push_back(make("star", "", {expression()}));
             } else {
                 if (named) throw runtime_error("a value without a name cannot follow a named one");
                 items.push_back(expression());
@@ -429,6 +468,11 @@ struct Parser {
                                                                    : Value::Real(strtod(s.c_str(), nullptr)));
         if (peek() == "(" && builtins.count(s)) {
             vector<E> args = arguments();
+            for (const E& a : args)
+                if (a->kind == "star" || a->kind == "starstar") {   // العدد يُعرف عند التشغيل
+                    args.insert(args.begin(), make("name", s));
+                    return make("apply", "", args);
+                }
             size_t plain = 0;
             for (const E& a : args) {
                 if (a->kind != "named") plain++;
@@ -620,10 +664,7 @@ struct Program {
             if (!context.cls && builtins.count(s->name)) throw runtime_error("invalid function name");
             p.expect("(");
             while (p.peek() != ")") {
-                s->params.push_back(p.name("parameter"));
-                if (p.accept("=")) s->defaults.push_back(p.expression());
-                else if (!s->defaults.empty())
-                    throw runtime_error("a parameter without default cannot follow one with default");
+                p.parameter(*s);
                 if (p.peek() != ")") p.expect(",");
             }
             p.pos++;
@@ -687,8 +728,14 @@ struct Program {
             p.pos++;
             if (p.peek() == "*") p.pos++;                  // كل الأسماء تصبح متاحة
             else {
-                p.name("name");
-                while (p.peek() == ",") { p.pos++; p.name("name"); }
+                do {                                 // from a import b as c
+                    string name = p.name("name");
+                    if (p.accept("as")) {
+                        E one = make("name", name);
+                        one->names = {p.name("name")};
+                        s->args.push_back(one);
+                    }
+                } while (p.accept(","));
             }
             p.end();
             return s;

@@ -546,11 +546,23 @@ string arabicHint(const string& m) {
 
 typedef vector<pair<string, Value>> Named;
 // القيم المرتبة، وتجمع المسماة منها في named
+vector<Value> itemsOf(const Value& source);
 vector<Value> evaluateArgs(const vector<E>& list, Named& named, size_t from = 0) {
     vector<Value> values;
     for (size_t k = from; k < list.size(); k++) {
         if (list[k]->kind == "named") named.push_back({list[k]->text, evaluate(list[k]->kids[0])});
-        else values.push_back(evaluate(list[k]));
+        else if (list[k]->kind == "star") {
+            for (const Value& v : itemsOf(evaluate(list[k]->kids[0]))) values.push_back(v);
+        } else if (list[k]->kind == "starstar") {
+            Value options = evaluate(list[k]->kids[0]);
+            if (options.type != Value::DICT) throw runtime_error("** needs a dictionary");
+            for (size_t n = 0; n < options.keys->size(); n++) {
+                if ((*options.keys)[n].type != Value::TEXT) throw runtime_error("** needs text keys");
+                for (const auto& other : named)
+                    if (other.first == (*options.keys)[n].text) throw runtime_error("repeated argument " + other.first);
+                named.push_back({(*options.keys)[n].text, (*options.items)[n]});
+            }
+        } else values.push_back(evaluate(list[k]));
     }
     return values;
 }
@@ -765,25 +777,41 @@ string superClass;                     // أب صنف الطريقة التي ت
 Value currentSelf;
 
 // ينفذ دالة أو طريقة بقيم جاهزة
+Value tupleOf(const vector<Value>& v);
 Value invoke(const S& f, const vector<Value>& args, const string& name, const Named& named = Named()) {
-    size_t required = f->params.size() - f->defaults.size();
-    if (args.size() > f->params.size() || (named.empty() && args.size() < required))
+    size_t normal = f->params.size();
+    string star, options;                          // *args و **kwargs
+    while (normal && f->params[normal - 1][0] == '*') {
+        const string& p = f->params[--normal];
+        if (p[1] == '*') options = p.substr(2); else star = p.substr(1);
+    }
+    size_t required = normal - f->defaults.size();
+    if ((star.empty() && args.size() > normal) || (named.empty() && args.size() < required))
         throw runtime_error("wrong number of arguments for " + name);
     if (scopes.size() > 100) throw runtime_error("too much recursion");
     Scope local = f->captured;
     set<size_t> given;
-    for (size_t k = 0; k < args.size(); k++) { local[f->params[k]] = args[k]; given.insert(k); }
+    for (size_t k = 0; k < args.size() && k < normal; k++) { local[f->params[k]] = args[k]; given.insert(k); }
+    Value extra = Value::Dict();
     for (const auto& n : named) {
-        size_t k = find(f->params.begin(), f->params.end(), n.first) - f->params.begin();
-        if (k == f->params.size()) throw runtime_error(name + " has no parameter " + n.first);
+        size_t k = find(f->params.begin(), f->params.begin() + normal, n.first) - f->params.begin();
+        if (k == normal) {
+            if (options.empty()) throw runtime_error(name + " has no parameter " + n.first);
+            extra.keys->push_back(Value(n.first));
+            extra.items->push_back(n.second);
+            continue;
+        }
         if (!given.insert(k).second) throw runtime_error("two values for " + n.first);
         local[n.first] = n.second;
     }
-    for (size_t k = 0; k < f->params.size(); k++) {
+    for (size_t k = 0; k < normal; k++) {
         if (given.count(k)) continue;
         if (k < required) throw runtime_error("wrong number of arguments for " + name);
         local[f->params[k]] = f->values[k - required];
     }
+    if (!star.empty())
+        local[star] = tupleOf(args.size() > normal ? vector<Value>(args.begin() + normal, args.end()) : vector<Value>());
+    if (!options.empty()) local[options] = extra;
     int line = currentLine;
     string text = currentText, module = currentModule;
     scopes.push_back(local);
@@ -813,7 +841,8 @@ bool operatorMethod(const string& op, const Value& a, const Value& b, Value& out
     static const map<string, pair<string, string>> names = {
         {"+", {"__add__", "__radd__"}}, {"-", {"__sub__", "__rsub__"}}, {"*", {"__mul__", "__rmul__"}},
         {"/", {"__truediv__", "__rtruediv__"}}, {"//", {"__floordiv__", "__rfloordiv__"}}, {"%", {"__mod__", "__rmod__"}},
-        {"**", {"__pow__", "__rpow__"}}, {"==", {"__eq__", "__eq__"}}, {"!=", {"__ne__", "__ne__"}},
+        {"**", {"__pow__", "__rpow__"}}, {"&", {"__and__", "__rand__"}}, {"|", {"__or__", "__ror__"}},
+        {"^", {"__xor__", "__rxor__"}}, {"<<", {"__lshift__", "__rlshift__"}}, {">>", {"__rshift__", "__rrshift__"}}, {"==", {"__eq__", "__eq__"}}, {"!=", {"__ne__", "__ne__"}},
         {"<", {"__lt__", "__gt__"}}, {"<=", {"__le__", "__ge__"}}, {">", {"__gt__", "__lt__"}}, {">=", {"__ge__", "__le__"}}};
     auto found = names.find(op);
     if (found == names.end()) return false;

@@ -71,6 +71,8 @@ struct Value {
     }
     string show(int depth = 0) const {
         if (py) return pyShow(*this, depth > 0);
+        if (type == OBJECT && text.compare(0, 4, "@fn:") == 0)
+            return (number == 1 ? "<class " : "<function ") + text.substr(4) + ">";
         if (type == OBJECT && !text.empty() && text[0] == '@') return "<" + text.substr(1) + ">";
         if (type == OBJECT && keys)          // حقل __shown__ يحدد شكل الطباعة
             for (size_t k = 0; k < keys->size(); k++)
@@ -274,6 +276,19 @@ Value calculate(const string& op, const Value& x, const Value& y) {
             r.frozen = seq.frozen;
             return r;
         }
+    }
+    if (op == "&" || op == "|" || op == "^" || op == "<<" || op == ">>") {
+        if (!x.isWhole() || !y.isWhole()) throw runtime_error(op + " needs whole numbers");
+        long long m = x.number, n = y.number;
+        if (op == "<<" || op == ">>") {
+            if (n < 0) throw runtime_error("negative shift count");
+            if (op == ">>") return Value(n > 62 ? (m < 0 ? -1LL : 0LL) : m >> n);
+            if (m != 0 && (n > 62 || fabs((double)m) * pow(2.0, (double)n) > 9e18)) throw runtime_error("number too large");
+            return Value(m == 0 ? 0LL : (long long)((unsigned long long)m << n));
+        }
+        long long r = op == "&" ? (m & n) : op == "|" ? (m | n) : (m ^ n);
+        if (x.type == Value::BOOL && y.type == Value::BOOL) return Value::Bool(r != 0);
+        return Value(r);
     }
     double a = x.asReal(), b = y.asReal();
     bool whole = x.isWhole() && y.isWhole();
