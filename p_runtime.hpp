@@ -12,6 +12,11 @@ vector<Value> itemsOf(const Value& source);
 vector<Value> pyItems(const Value&);
 Value pyNumber(const string&, const Value&);
 Value pyLength(const Value&);
+bool objectDunder(const Value& object, const string& dunder, Value& out);
+string shownText(const Value& v) {                      // __str__ عند الطباعة
+    Value out;
+    return objectDunder(v, "__str__", out) ? out.show() : v.show();
+}
 Value builtin(const string& name, const vector<Value>& a) {
     if (!a.empty() && a[0].py) {
         if (name == "len") return pyLength(a[0]);
@@ -87,7 +92,8 @@ Value builtin(const string& name, const vector<Value>& a) {
     if (v.type == Value::BOOL && name != "str") v = Value(v.number);
     bool whole = v.type == Value::NUMBER;
 
-    if (name == "str") return Value(v.show());
+    if (name == "str") return Value(shownText(v));
+    if (name == "len") { Value out; if (objectDunder(v, "__len__", out)) return out; }
     if (name == "readfile" || name == "readlines") {
         if (v.type != Value::TEXT) throw runtime_error(name + " needs a file name");
         ifstream file(v.text);
@@ -794,6 +800,39 @@ Value invoke(const S& f, const vector<Value>& args, const string& name, const Na
     currentText = text;
     currentModule = module;
     return result;
+}
+
+S findMethod(string className, const string& name);
+
+// عمليات على الكائنات: __add__ و __gt__ وأمثالها
+bool operatorMethod(const string& op, const Value& a, const Value& b, Value& out) {
+    bool left = a.type == Value::OBJECT && !a.text.empty() && a.text[0] != '@';
+    bool right = b.type == Value::OBJECT && !b.text.empty() && b.text[0] != '@';
+    if (!left && !right) return false;
+    if ((op == "==" || op == "!=") && (a.type == Value::NONE || b.type == Value::NONE)) return false;   // is None
+    static const map<string, pair<string, string>> names = {
+        {"+", {"__add__", "__radd__"}}, {"-", {"__sub__", "__rsub__"}}, {"*", {"__mul__", "__rmul__"}},
+        {"/", {"__truediv__", "__rtruediv__"}}, {"//", {"__floordiv__", "__rfloordiv__"}}, {"%", {"__mod__", "__rmod__"}},
+        {"**", {"__pow__", "__rpow__"}}, {"==", {"__eq__", "__eq__"}}, {"!=", {"__ne__", "__ne__"}},
+        {"<", {"__lt__", "__gt__"}}, {"<=", {"__le__", "__ge__"}}, {">", {"__gt__", "__lt__"}}, {">=", {"__ge__", "__le__"}}};
+    auto found = names.find(op);
+    if (found == names.end()) return false;
+    if (left)
+        if (S m = findMethod(a.text, found->second.first)) { out = invoke(m, {a, b}, found->second.first); return true; }
+    if (right)
+        if (S m = findMethod(b.text, found->second.second)) { out = invoke(m, {b, a}, found->second.second); return true; }
+    return false;
+}
+bool objectDunder(const Value& object, const string& dunder, Value& out) {
+    if (object.type != Value::OBJECT || object.text.empty() || object.text[0] == '@') return false;
+    S m = findMethod(object.text, dunder);
+    if (!m) return false;
+    out = invoke(m, {object}, dunder);
+    return true;
+}
+Value combine(const string& op, const Value& a, const Value& b) {
+    Value out;
+    return operatorMethod(op, a, b, out) ? out : calculate(op, a, b);
 }
 
 // يبحث عن الطريقة في الصنف ثم في آبائه

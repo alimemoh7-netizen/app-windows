@@ -159,6 +159,26 @@ jobs:
           foreach ($line in 'search True', 'install True', 'where downloaded', 'remove True') {
             if ($out -notcontains $line) { Write-Error "missing: $line"; exit 1 }
           }
+      - name: Test numpy, pandas and matplotlib style
+        shell: pwsh
+        run: |
+          @'
+          import numpy as np
+          import pandas as pd
+          import matplotlib.pyplot as plt
+          let df = pd.DataFrame({"x": [1, 2, 3], "y": [4, 1, 9]})
+          df["z"] = df["x"] + df["y"]
+          ptprint("sum", np.sum(np.array([[1, 2], [3, 4]])))
+          ptprint("rows", len(df[df["y"] > 3]))
+          plt.plot(df["x"].tolist(), df["z"].tolist())
+          plt.savefig("ci.svg")
+          ptprint("svg", file_exists("ci.svg"))
+          '@ | Set-Content -Encoding utf8 ci_np.ptn
+          $out = .\pristern.exe ci_np.ptn
+          $out
+          foreach ($line in 'sum 10', 'rows 2', 'svg True') {
+            if ($out -notcontains $line) { Write-Error "missing: $line"; exit 1 }
+          }
       - name: Test compression and network libraries
         shell: pwsh
         run: |

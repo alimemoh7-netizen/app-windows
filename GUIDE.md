@@ -522,6 +522,33 @@ savefig("demo.svg")
 - الأنواع: `plot scatter bar barh hist pie boxplot imshow fill_between step stem errorbar`، مع `subplot` و`axhline axvline text annotate xlim ylim xticks yticks yscale`.
 - ليست matplotlib كاملة: لا ثلاثي الأبعاد ولا حفظ PNG ولا واجهة `fig, ax`. وشاشة `show()` لا ترسم الخطوط المتقطعة وحجم خطها ثابت.
 
+## أسلوب numpy و pandas و matplotlib
+```
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+
+let a = np.array([[1, 2], [3, 4]])
+ptprint(np.sum(a), np.mean(a, axis=0), np.linalg.det(a), np.random.rand(3))
+
+let df = pd.DataFrame({"name": ["Ali", "Sara"], "age": [25, 35], "city": ["a", "b"]})
+df["next"] = df["age"] + 1
+ptprint(df[df["age"] > 30])
+ptprint(df.groupby("city")["age"].sum())
+
+plt.plot(df["age"].tolist(), df["next"].tolist(), color="r")
+plt.savefig("ages.svg")
+```
+- الدوال القديمة (`np_sum` و `pd_DataFrame` و `plot`) تبقى تعمل.
+- `df["col"]` و `df[["a", "b"]]` و `df[شرط]` و `df["col"] = ...` و `+ - * / > < == !=` على الأعمدة، و `len(df)` و `ptprint(df)`.
+- لا يوجد `&` و `|` في اللغة: اكتب `a.both(b)` و `a.either(b)`.
+- `df.groupby(...)["col"].sum()` تعيد جدولًا فيه عمود المفتاح، وليس Series.
+- مصفوفات np قوائم عادية، فاكتب `np.add(a, 10)` وليس `a + 10`.
+
+## العمليات على الكائنات و import ... as
+أي صنف يستطيع تعريف `__add__` و `__sub__` و `__mul__` و `__truediv__` و `__eq__` و `__lt__` و `__gt__` وأمثالها، و `__neg__` و `__getitem__` و `__setitem__` و `__len__` و `__str__`.
+يمكن كتابة `import numpy as np` و `import a.b as x` (أما `from a import b as c` فغير مدعومة).
+
 ## إضافات المكتبات
 
 ```ptn

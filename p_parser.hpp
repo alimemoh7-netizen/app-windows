@@ -703,7 +703,13 @@ struct Program {
                 s->name = dot == string::npos ? quoted : quoted.substr(0, dot);
             } else {
                 s->name = moduleName(p.name("module"));
-                while (p.accept(".")) p.name("module");    // import http.server
+                vector<string> path;                      // import http.server
+                while (p.accept(".")) path.push_back(p.name("module"));
+                if (p.accept("as")) {                     // import matplotlib.pyplot as plt
+                    s->names = {p.name("name")};
+                    s->value = make("name", s->name);
+                    for (const string& part : path) s->value = make("attr", part, {s->value});
+                }
             }
             p.end();
             return s;

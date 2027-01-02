@@ -323,7 +323,7 @@ void printValues(const vector<Value>& args, const Named& named) {
         if (n.second.type != Value::TEXT) throw runtime_error(n.first + " must be a text");
         (n.first == "sep" ? sep : end) = n.second.text;
     }
-    for (size_t k = 0; k < args.size(); k++) cout << (k ? sep : "") << args[k].show();
+    for (size_t k = 0; k < args.size(); k++) cout << (k ? sep : "") << shownText(args[k]);
     cout << end << flush;
 }
 
@@ -642,6 +642,8 @@ Value evaluate(const E& e) {
         return (*a.items)[(size_t)n];
     }
     if (k == "not") return Value::Bool(!a.truth());
+    if (k == "negate" && a.type == Value::OBJECT && !a.text.empty() && a.text[0] != '@')
+        if (S m = findMethod(a.text, "__neg__")) return invoke(m, {a}, "__neg__");
     if (k == "negate") return a.type == Value::REAL ? Value::Real(-a.real) : calculate("-", Value(0LL), a);
     if (k == "or") return a.truth() ? a : evaluate(e->kids[1]);      // تعيد القيمة نفسها مثل Python
     if (k == "and") return a.truth() ? evaluate(e->kids[1]) : a;
@@ -755,7 +757,7 @@ Value evaluate(const E& e) {
     }
 
     Value b = evaluate(e->kids[1]);
-    if (k == "binary") return calculate(e->text, a, b);
+    if (k == "binary") return combine(e->text, a, b);
     if (k == "in") {
         if (b.py) return Value::Bool(pyContains(b, a));
         if (b.type == Value::DICT) return Value::Bool(findKey(b, a) >= 0);
@@ -770,6 +772,12 @@ Value evaluate(const E& e) {
     }
     if (k == "index") {
         if (a.py) return pyItem(a, b);
+        if (a.type == Value::OBJECT && !a.text.empty() && a.text[0] != '@') {
+            if (S m = findMethod(a.text, "__getitem__")) {      // df["col"]
+                vector<Value> args = {a, b};
+                return invoke(m, args, "__getitem__", {});
+            }
+        }
         if (a.type == Value::DICT) return entry(a, b, false);
         if (a.type == Value::LIST) return element(*a.items, b);
         if (a.type != Value::TEXT) throw runtime_error("this value cannot be indexed");
@@ -778,6 +786,8 @@ Value evaluate(const E& e) {
     }
     const string& op = e->text;                  // compare
     if (a.py || b.py) return pyOperator(op, a, b);   // مصفوفة تعطي مصفوفة مثل Python
+    Value custom;
+    if (operatorMethod(op, a, b, custom)) return custom;
     if (op == "==" || op == "!=") return Value::Bool(equals(a, b) == (op == "=="));
     return Value::Bool(ordered(a, b, op));
 }
@@ -807,7 +817,7 @@ void assign(const S& s) {
             Value next = v;
             if (s->op != "=") {
                 Value now = field ? pyAttribute(object, steps[n].text) : pyItem(object, steps[n]);
-                next = calculate(s->op.substr(0, s->op.size() - 1), now, v);
+                next = combine(s->op.substr(0, s->op.size() - 1), now, v);
             }
             if (field) pySetAttribute(object, steps[n].text, next);
             else pySetItem(object, steps[n], next);
@@ -821,6 +831,20 @@ void assign(const S& s) {
                 : calculate(s->op.substr(0, s->op.size() - 1), Value(widgets[(int)target->number].text), v);
             guiMethod(*target, "setText", {next});
             return;
+        }
+        if (target->type == Value::OBJECT && s->args[n]->kind != "field" && n + 1 == steps.size() && !part) {
+            if (S m = findMethod(target->text, "__setitem__")) {   // df["col"] = ...
+                Value object = *target, next = v;
+                if (s->op != "=") {
+                    S get = findMethod(object.text, "__getitem__");
+                    if (!get) throw runtime_error("the object has no __getitem__");
+                    vector<Value> args = {object, steps[n]};
+                    next = combine(s->op.substr(0, s->op.size() - 1), invoke(get, args, "__getitem__", {}), v);
+                }
+                vector<Value> args = {object, steps[n], next};
+                invoke(m, args, "__setitem__", {});
+                return;
+            }
         }
         bool create = s->op == "=" && n + 1 == steps.size();
         if (s->args[n]->kind == "field") {
@@ -838,7 +862,7 @@ void assign(const S& s) {
         }
     }
     if (part) { setSlice(*target, limits[0], limits[1], limits[2], v); return; }
-    *target = s->op == "=" ? v : calculate(s->op.substr(0, s->op.size() - 1), *target, v);
+    *target = s->op == "=" ? v : combine(s->op.substr(0, s->op.size() - 1), *target, v);
 }
 
 // ينفذ جسم الحلقة ثم يحذف المتغيرات المعرفة داخله
@@ -1042,6 +1066,10 @@ Signal execute(const S& s) {
         pyImport(s->name, names, aliases);
     } else if (k == "import") {
         importModule(s->name);
+        if (!s->names.empty()) {                     // import x as y
+            try { Value v = evaluate(s->value); scopes.front()[s->names[0]] = v; }
+            catch (const runtime_error&) { throw runtime_error(s->name + " لا تدعم import ... as"); }
+        }
     } else if (k == "global") {
         for (const string& n : s->names) {
             if (scopes.back().count(n)) throw runtime_error(n + " is already a local variable");
